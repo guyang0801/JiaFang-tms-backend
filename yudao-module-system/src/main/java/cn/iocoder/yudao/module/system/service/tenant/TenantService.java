@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.system.service.tenant;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant.TenantImportExcelVO;
+import cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant.TenantImportRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant.TenantPageReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant.TenantSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.tenant.TenantDO;
@@ -33,6 +35,22 @@ public interface TenantService {
      * @param updateReqVO 更新信息
      */
     void updateTenant(@Valid TenantSaveReqVO updateReqVO);
+
+    /**
+     * 更新租户状态（启停）：走公共 RecordStatusService，状态机语义由租户侧守卫给出
+     *
+     * @param id     租户编号
+     * @param status 目标状态（0 待启用 / 1 启用 / 2 停用）
+     */
+    void updateTenantStatus(Long id, Integer status);
+
+    /**
+     * 批量导入租户
+     *
+     * @param importRows 导入行
+     * @return 导入结果
+     */
+    TenantImportRespVO importTenantList(List<TenantImportExcelVO> importRows);
 
     /**
      * 更新租户的角色菜单
@@ -79,6 +97,14 @@ public interface TenantService {
      * @return 租户
      */
     TenantDO getTenantByName(String name);
+
+    /**
+     * 获得编码对应的租户
+     *
+     * @param code 租户编码
+     * @return 租户
+     */
+    TenantDO getTenantByCode(String code);
 
     /**
      * 获得域名对应的租户

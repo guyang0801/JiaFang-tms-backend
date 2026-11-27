@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.system.controller.app.tenant;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.module.system.enums.tenant.TenantStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
@@ -38,7 +38,7 @@ public class AppTenantController {
     public CommonResult<AppTenantRespVO> getTenantByWebsite(
             @RequestParam("website") @Pattern(regexp = "^[a-zA-Z0-9.-]+(:\\d{1,5})?$", message = "网站域名格式不正确") String website) {
         TenantDO tenant = tenantService.getTenantByWebsite(website);
-        if (tenant == null || CommonStatusEnum.isDisable(tenant.getStatus())) {
+        if (tenant == null || !TenantStatusEnum.isEnabled(tenant.getStatus())) {
             return success(null);
         }
         return success(BeanUtils.toBean(tenant, AppTenantRespVO.class));

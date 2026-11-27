@@ -11,7 +11,6 @@ import lombok.Data;
 import org.hibernate.validator.constraints.Length;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Schema(description = "管理后台 - 租户创建/修改 Request VO")
 @Data
@@ -19,6 +18,11 @@ public class TenantSaveReqVO {
 
     @Schema(description = "租户编号", example = "1024")
     private Long id;
+
+    @Schema(description = "租户编码（登录标识，全局唯一，删除不回收）", requiredMode = Schema.RequiredMode.REQUIRED, example = "JH-TJ-001")
+    @NotNull(message = "租户编码不能为空")
+    @Size(max = 64, message = "租户编码长度不能超过 64")
+    private String code;
 
     @Schema(description = "租户名", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道")
     @NotNull(message = "租户名不能为空")
@@ -35,9 +39,6 @@ public class TenantSaveReqVO {
     @NotNull(message = "租户状态")
     private Integer status;
 
-    @Schema(description = "绑定域名数组", example = "https://www.iocoder.cn")
-    private List<String> websites;
-
     @Schema(description = "租户套餐编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "租户套餐编号不能为空")
     private Long packageId;
@@ -49,6 +50,10 @@ public class TenantSaveReqVO {
     @Schema(description = "账号数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "账号数量不能为空")
     private Integer accountCount;
+
+    @Schema(description = "备注", example = "备注")
+    @Size(max = 200, message = "备注长度不能超过 200")
+    private String remark;
 
     // ========== 仅【创建】时，需要传递的字段 ==========
 

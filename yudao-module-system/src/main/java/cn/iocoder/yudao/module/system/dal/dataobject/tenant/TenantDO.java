@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.system.dal.dataobject.tenant;
 
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
@@ -39,6 +38,10 @@ public class TenantDO extends BaseDO {
      */
     private Long id;
     /**
+     * 租户编码，全局唯一，登录标识（集团内部分公司编号，如 JH-TJ-001）
+     */
+    private String code;
+    /**
      * 租户名，唯一
      */
     private String name;
@@ -59,7 +62,7 @@ public class TenantDO extends BaseDO {
     /**
      * 租户状态
      *
-     * 枚举 {@link CommonStatusEnum}
+     * 枚举 {@link cn.iocoder.yudao.module.system.enums.tenant.TenantStatusEnum}（0待启用 1启用 2停用）
      */
     private Integer status;
     /**

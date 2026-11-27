@@ -9,7 +9,6 @@ import org.apache.fesod.sheet.annotation.ExcelIgnoreUnannotated;
 import org.apache.fesod.sheet.annotation.ExcelProperty;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Schema(description = "管理后台 - 租户 Response VO")
 @Data
@@ -19,6 +18,10 @@ public class TenantRespVO {
     @Schema(description = "租户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @ExcelProperty("租户编号")
     private Long id;
+
+    @Schema(description = "租户编码，登录标识（全局唯一，建后不可改）", example = "JH-TJ-001")
+    @ExcelProperty("租户编码")
+    private String code;
 
     @Schema(description = "租户名", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道")
     @ExcelProperty("租户名")
@@ -37,9 +40,6 @@ public class TenantRespVO {
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;
 
-    @Schema(description = "绑定域名数组", example = "https://www.iocoder.cn")
-    private List<String> websites;
-
     @Schema(description = "租户套餐编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long packageId;
 
@@ -48,6 +48,13 @@ public class TenantRespVO {
 
     @Schema(description = "账号数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Integer accountCount;
+
+    @Schema(description = "创建人")
+    @ExcelProperty("创建人")
+    private String creator;
+
+    @Schema(description = "创建人显示名")
+    private String creatorName;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")

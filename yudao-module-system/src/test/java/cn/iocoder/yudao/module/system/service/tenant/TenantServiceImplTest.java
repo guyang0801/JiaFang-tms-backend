@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.system.service.tenant;
 
 import cn.hutool.core.util.ReflectUtil;
-import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.module.system.enums.tenant.TenantStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
@@ -100,7 +100,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testValidTenant_disable() {
         // mock 数据
-        TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(TenantStatusEnum.DISABLE.getStatus()));
         tenantMapper.insert(tenant);
 
         // 调用，并断言业务异常
@@ -110,7 +110,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testValidTenant_expired() {
         // mock 数据
-        TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(CommonStatusEnum.ENABLE.getStatus())
+        TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(TenantStatusEnum.ENABLE.getStatus())
                 .setExpireTime(buildTime(2020, 2, 2)));
         tenantMapper.insert(tenant);
 
@@ -121,7 +121,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testValidTenant_success() {
         // mock 数据
-        TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(CommonStatusEnum.ENABLE.getStatus())
+        TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(TenantStatusEnum.ENABLE.getStatus())
                 .setExpireTime(LocalDateTime.now().plusDays(1)));
         tenantMapper.insert(tenant);
 
@@ -291,7 +291,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
             o.setName("芋道源码");
             o.setContactName("芋艿");
             o.setContactMobile("15601691300");
-            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+            o.setStatus(TenantStatusEnum.ENABLE.getStatus());
             o.setCreateTime(buildTime(2020, 12, 12));
         });
         tenantMapper.insert(dbTenant);
@@ -302,7 +302,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         // 测试 contactMobile 不匹配
         tenantMapper.insert(cloneIgnoreId(dbTenant, o -> o.setContactMobile(randomString())));
         // 测试 status 不匹配
-        tenantMapper.insert(cloneIgnoreId(dbTenant, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
+        tenantMapper.insert(cloneIgnoreId(dbTenant, o -> o.setStatus(TenantStatusEnum.DISABLE.getStatus())));
         // 测试 createTime 不匹配
         tenantMapper.insert(cloneIgnoreId(dbTenant, o -> o.setCreateTime(buildTime(2021, 12, 12))));
         // 准备参数
@@ -310,7 +310,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         reqVO.setName("芋道");
         reqVO.setContactName("艿");
         reqVO.setContactMobile("1560");
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        reqVO.setStatus(TenantStatusEnum.ENABLE.getStatus());
         reqVO.setCreateTime(buildBetweenTime(2020, 12, 1, 2020, 12, 24));
 
         // 调用
