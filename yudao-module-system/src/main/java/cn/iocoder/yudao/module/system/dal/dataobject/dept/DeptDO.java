@@ -63,4 +63,18 @@ public class DeptDO extends TenantBaseDO {
      */
     private Integer status;
 
+    // ========== 组织管理扩展列（MOD-009 菜单 02，见 MD文档/01-系统管理/02-组织管理/SQL）==========
+    /**
+     * 组织编码（租户内唯一，含逻辑删除数据；软删后不回收）
+     */
+    private String code;
+    /**
+     * 负责人（文本，本菜单口径；芋道原生 leader_user_id 保留、不由组织管理维护）
+     */
+    private String leader;
+    /**
+     * 备注
+     */
+    private String remark;
+
 }
