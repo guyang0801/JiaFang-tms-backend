@@ -8,6 +8,8 @@ import cn.iocoder.yudao.module.system.controller.admin.dept.vo.post.PostPageReqV
 import cn.iocoder.yudao.module.system.controller.admin.dept.vo.post.PostSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.dept.PostDO;
 import cn.iocoder.yudao.module.system.dal.mysql.dept.PostMapper;
+import com.mzt.logapi.context.LogRecordContext;
+import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -20,6 +22,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
 
 /**
  * 岗位 Service 实现类
@@ -34,6 +37,8 @@ public class PostServiceImpl implements PostService {
     private PostMapper postMapper;
 
     @Override
+    @LogRecord(type = SYSTEM_POST_TYPE, subType = SYSTEM_POST_CREATE_SUB_TYPE, bizNo = "{{#postId}}",
+            success = SYSTEM_POST_CREATE_SUCCESS)
     public Long createPost(PostSaveReqVO createReqVO) {
         // 校验正确性
         validatePostForCreateOrUpdate(null, createReqVO.getName(), createReqVO.getCode());
@@ -41,10 +46,14 @@ public class PostServiceImpl implements PostService {
         // 插入岗位
         PostDO post = BeanUtils.toBean(createReqVO, PostDO.class);
         postMapper.insert(post);
+        // 记录操作日志上下文
+        LogRecordContext.putVariable("postId", post.getId());
         return post.getId();
     }
 
     @Override
+    @LogRecord(type = SYSTEM_POST_TYPE, subType = SYSTEM_POST_UPDATE_SUB_TYPE, bizNo = "{{#updateReqVO.id}}",
+            success = SYSTEM_POST_UPDATE_SUCCESS)
     public void updatePost(PostSaveReqVO updateReqVO) {
         // 校验正确性
         validatePostForCreateOrUpdate(updateReqVO.getId(), updateReqVO.getName(), updateReqVO.getCode());
@@ -55,6 +64,8 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_POST_TYPE, subType = SYSTEM_POST_DELETE_SUB_TYPE, bizNo = "{{#id}}",
+            success = SYSTEM_POST_DELETE_SUCCESS)
     public void deletePost(Long id) {
         // 校验是否存在
         validatePostExists(id);
@@ -63,6 +74,8 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_POST_TYPE, subType = SYSTEM_POST_DELETE_LIST_SUB_TYPE, bizNo = "{{#ids.get(0)}}",
+            success = SYSTEM_POST_DELETE_LIST_SUCCESS)
     public void deletePostList(List<Long> ids) {
         postMapper.deleteByIds(ids);
     }

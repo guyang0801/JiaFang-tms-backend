@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.system.dal.dataobject.dict.DictDataDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.dict.DictTypeDO;
 import cn.iocoder.yudao.module.system.dal.mysql.dict.DictDataMapper;
 import com.google.common.annotations.VisibleForTesting;
+import com.mzt.logapi.context.LogRecordContext;
+import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
 
 /**
  * 字典数据 Service 实现类
@@ -63,6 +66,8 @@ public class DictDataServiceImpl implements DictDataService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_DICT_DATA_TYPE, subType = SYSTEM_DICT_DATA_CREATE_SUB_TYPE, bizNo = "{{#dictDataId}}",
+            success = SYSTEM_DICT_DATA_CREATE_SUCCESS)
     public Long createDictData(DictDataSaveReqVO createReqVO) {
         // 预置锁定守卫（DEC-DICT-004/007）：预置类型下禁新增键值（十二态「照代码逐字抄，一个不多一个不少」）
         if (DictConstants.isPresetType(createReqVO.getDictType())) {
@@ -76,10 +81,13 @@ public class DictDataServiceImpl implements DictDataService {
         // 插入字典类型
         DictDataDO dictData = BeanUtils.toBean(createReqVO, DictDataDO.class);
         dictDataMapper.insert(dictData);
+        LogRecordContext.putVariable("dictDataId", dictData.getId());
         return dictData.getId();
     }
 
     @Override
+    @LogRecord(type = SYSTEM_DICT_DATA_TYPE, subType = SYSTEM_DICT_DATA_UPDATE_SUB_TYPE, bizNo = "{{#updateReqVO.id}}",
+            success = SYSTEM_DICT_DATA_UPDATE_SUCCESS)
     public void updateDictData(DictDataSaveReqVO updateReqVO) {
         // 校验自己存在
         DictDataDO existing = validateDictDataExists(updateReqVO.getId());
@@ -103,6 +111,8 @@ public class DictDataServiceImpl implements DictDataService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_DICT_DATA_TYPE, subType = SYSTEM_DICT_DATA_DELETE_SUB_TYPE, bizNo = "{{#id}}",
+            success = SYSTEM_DICT_DATA_DELETE_SUCCESS)
     public void deleteDictData(Long id) {
         // 校验是否存在
         DictDataDO existing = validateDictDataExists(id);
@@ -116,6 +126,8 @@ public class DictDataServiceImpl implements DictDataService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_DICT_DATA_TYPE, subType = SYSTEM_DICT_DATA_DELETE_LIST_SUB_TYPE, bizNo = "{{#ids.get(0)}}",
+            success = SYSTEM_DICT_DATA_DELETE_LIST_SUCCESS)
     public void deleteDictDataList(List<Long> ids) {
         // 预置锁定守卫（DEC-DICT-004）：预置值禁删
         List<DictDataDO> dictDataList = dictDataMapper.selectByIds(ids);

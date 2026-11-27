@@ -10,6 +10,8 @@ import cn.iocoder.yudao.module.system.controller.admin.dict.vo.type.DictTypeSave
 import cn.iocoder.yudao.module.system.dal.dataobject.dict.DictTypeDO;
 import cn.iocoder.yudao.module.system.dal.mysql.dict.DictTypeMapper;
 import com.google.common.annotations.VisibleForTesting;
+import com.mzt.logapi.context.LogRecordContext;
+import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +20,7 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
 
 /**
  * 字典类型 Service 实现类
@@ -49,6 +52,8 @@ public class DictTypeServiceImpl implements DictTypeService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_DICT_TYPE_TYPE, subType = SYSTEM_DICT_TYPE_CREATE_SUB_TYPE, bizNo = "{{#dictTypeId}}",
+            success = SYSTEM_DICT_TYPE_CREATE_SUCCESS)
     public Long createDictType(DictTypeSaveReqVO createReqVO) {
         // 校验字典类型的名字的唯一性
         validateDictTypeNameUnique(null, createReqVO.getName());
@@ -59,10 +64,13 @@ public class DictTypeServiceImpl implements DictTypeService {
         DictTypeDO dictType = BeanUtils.toBean(createReqVO, DictTypeDO.class);
         dictType.setDeletedTime(LocalDateTimeUtils.EMPTY); // 唯一索引，避免 null 值
         dictTypeMapper.insert(dictType);
+        LogRecordContext.putVariable("dictTypeId", dictType.getId());
         return dictType.getId();
     }
 
     @Override
+    @LogRecord(type = SYSTEM_DICT_TYPE_TYPE, subType = SYSTEM_DICT_TYPE_UPDATE_SUB_TYPE, bizNo = "{{#updateReqVO.id}}",
+            success = SYSTEM_DICT_TYPE_UPDATE_SUCCESS)
     public void updateDictType(DictTypeSaveReqVO updateReqVO) {
         // 校验自己存在
         DictTypeDO existing = validateDictTypeExists(updateReqVO.getId());
@@ -87,6 +95,8 @@ public class DictTypeServiceImpl implements DictTypeService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_DICT_TYPE_TYPE, subType = SYSTEM_DICT_TYPE_DELETE_SUB_TYPE, bizNo = "{{#id}}",
+            success = SYSTEM_DICT_TYPE_DELETE_SUCCESS)
     public void deleteDictType(Long id) {
         // 校验是否存在
         DictTypeDO dictType = validateDictTypeExists(id);
@@ -103,6 +113,8 @@ public class DictTypeServiceImpl implements DictTypeService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_DICT_TYPE_TYPE, subType = SYSTEM_DICT_TYPE_DELETE_LIST_SUB_TYPE, bizNo = "{{#ids.get(0)}}",
+            success = SYSTEM_DICT_TYPE_DELETE_LIST_SUCCESS)
     public void deleteDictTypeList(List<Long> ids) {
         // 1. 校验是否有字典数据
         List<DictTypeDO> dictTypes = dictTypeMapper.selectByIds(ids);

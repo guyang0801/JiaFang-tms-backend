@@ -23,6 +23,8 @@ import cn.iocoder.yudao.module.system.service.common.UniqueChecker;
 import cn.iocoder.yudao.module.system.service.common.UniqueChecker.UniqueScope;
 import cn.iocoder.yudao.module.system.service.tenant.TenantService;
 import com.baomidou.dynamic.datasource.annotation.DSTransactional;
+import com.mzt.logapi.context.LogRecordContext;
+import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -55,6 +57,7 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.ORG_ROOT_M
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.ORG_ROOT_PARENT;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.ORG_ROOT_STOP;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.ORG_STOP_HAS_USERS;
+import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
 
 /**
  * 组织管理 Service 实现：根组织保护、五级深度、防环、子树级联删除等组织专属规则全部收在本类，
@@ -131,6 +134,8 @@ public class OrganizationServiceImpl implements OrganizationService {
 
     @Override
     @DSTransactional
+    @LogRecord(type = SYSTEM_ORG_TYPE, subType = SYSTEM_ORG_CREATE_SUB_TYPE, bizNo = "{{#orgId}}",
+            success = SYSTEM_ORG_CREATE_SUCCESS)
     public Long createOrganization(OrganizationSaveReqVO reqVO) {
         ensureRootOrg();
         DeptDO parent = requireValidParent(reqVO.getParentId());
@@ -147,11 +152,15 @@ public class OrganizationServiceImpl implements OrganizationService {
         dept.setStatus(toNativeStatus(reqVO.getStatus(), CommonStatusEnum.ENABLE.getStatus()));
         dept.setParentId(parent.getId());
         organizationMapper.insert(dept);
+        // 记录操作日志上下文
+        LogRecordContext.putVariable("orgId", dept.getId());
         return dept.getId();
     }
 
     @Override
     @DSTransactional
+    @LogRecord(type = SYSTEM_ORG_TYPE, subType = SYSTEM_ORG_UPDATE_SUB_TYPE, bizNo = "{{#reqVO.id}}",
+            success = SYSTEM_ORG_UPDATE_SUCCESS)
     public void updateOrganization(OrganizationSaveReqVO reqVO) {
         DeptDO dept = requireOrg(reqVO.getId());
         boolean root = isRoot(dept);
@@ -185,6 +194,8 @@ public class OrganizationServiceImpl implements OrganizationService {
 
     @Override
     @DSTransactional
+    @LogRecord(type = SYSTEM_ORG_TYPE, subType = SYSTEM_ORG_DELETE_SUB_TYPE, bizNo = "{{#id}}",
+            success = SYSTEM_ORG_DELETE_SUCCESS)
     public void deleteOrganization(Long id) {
         DeptDO dept = requireOrg(id);
         if (isRoot(dept)) {
@@ -199,6 +210,8 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_ORG_TYPE, subType = SYSTEM_ORG_UPDATE_STATUS_SUB_TYPE, bizNo = "{{#id}}",
+            success = SYSTEM_ORG_UPDATE_STATUS_SUCCESS)
     public void updateOrganizationStatus(Long id, Integer status) {
         // 非法状态值直接忽略，避免误清空；合法口径为前端口径 1 启用 / 2 停用
         if (status == null || (status != 1 && status != 2)) {
@@ -222,6 +235,8 @@ public class OrganizationServiceImpl implements OrganizationService {
 
     @Override
     @DSTransactional
+    @LogRecord(type = SYSTEM_ORG_TYPE, subType = SYSTEM_ORG_MOVE_SUB_TYPE, bizNo = "{{#id}}",
+            success = SYSTEM_ORG_MOVE_SUCCESS)
     public void moveOrganization(Long id, Long parentId) {
         DeptDO dept = requireOrg(id);
         if (isRoot(dept)) {

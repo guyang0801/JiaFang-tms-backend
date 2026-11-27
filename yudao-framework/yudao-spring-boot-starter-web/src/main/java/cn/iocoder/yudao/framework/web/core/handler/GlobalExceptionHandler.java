@@ -18,6 +18,7 @@ import cn.iocoder.yudao.framework.common.util.jdbc.JdbcExceptionUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.monitor.TracerUtils;
 import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
+import cn.iocoder.yudao.framework.web.core.event.AccessDeniedAuditEvent;
 import cn.iocoder.yudao.framework.web.core.util.WebFrameworkUtils;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
@@ -32,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.util.Assert;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
@@ -75,6 +77,8 @@ public class GlobalExceptionHandler {
     private final String applicationName;
 
     private final ApiErrorLogCommonApi apiErrorLogApi;
+
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 处理所有异常，主要是提供给 Filter 使用
@@ -299,9 +303,32 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(value = AccessDeniedException.class)
     public CommonResult<?> accessDeniedExceptionHandler(HttpServletRequest req, AccessDeniedException ex) {
-        log.warn("[accessDeniedExceptionHandler][userId({}) 无法访问 url({})]", WebFrameworkUtils.getLoginUserId(req),
+        Long userId = WebFrameworkUtils.getLoginUserId(req);
+        log.warn("[accessDeniedExceptionHandler][userId({}) 无法访问 url({})]", userId,
                 req.getRequestURL(), ex);
+        publishAccessDeniedAuditEvent(req, userId);
         return CommonResult.error(FORBIDDEN);
+    }
+
+    /**
+     * 发布越权访问审计事件（G-LOG-02）
+     *
+     * 事件发布失败不影响主流程的 FORBIDDEN 返回
+     */
+    private void publishAccessDeniedAuditEvent(HttpServletRequest req, Long userId) {
+        try {
+            AccessDeniedAuditEvent event = new AccessDeniedAuditEvent();
+            event.setUserId(userId);
+            event.setUserType(WebFrameworkUtils.getLoginUserType(req));
+            event.setRequestMethod(req.getMethod());
+            event.setRequestUrl(req.getRequestURI());
+            event.setUserIp(ServletUtils.getClientIP(req));
+            event.setUserAgent(ServletUtils.getUserAgent(req));
+            event.setCreateTime(LocalDateTime.now());
+            eventPublisher.publishEvent(event);
+        } catch (Throwable ex) {
+            log.error("[publishAccessDeniedAuditEvent][url({}) 发布越权审计事件失败]", req.getRequestURI(), ex);
+        }
     }
 
     /**

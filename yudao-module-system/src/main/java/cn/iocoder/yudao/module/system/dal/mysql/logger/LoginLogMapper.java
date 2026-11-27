@@ -6,7 +6,11 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.system.controller.admin.logger.vo.loginlog.LoginLogPageReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.logger.LoginLogDO;
 import cn.iocoder.yudao.module.system.enums.logger.LoginResultEnum;
+import cn.iocoder.yudao.module.system.service.common.QueryConditionResolver;
 import org.apache.ibatis.annotations.Mapper;
+
+import java.util.HashMap;
+import java.util.Map;
 
 @Mapper
 public interface LoginLogMapper extends BaseMapperX<LoginLogDO> {
@@ -21,8 +25,20 @@ public interface LoginLogMapper extends BaseMapperX<LoginLogDO> {
         } else if (Boolean.FALSE.equals(reqVO.getStatus())) {
             query.gt(LoginLogDO::getResult, LoginResultEnum.SUCCESS.getResult());
         }
+        // TnSearch 关键字多列匹配走后端公共能力：白名单见 keywordFieldMetas，原生平铺条件不动
+        QueryConditionResolver.applyKeyword(query, reqVO.getKeyword(), keywordFieldMetas());
         query.orderByDesc(LoginLogDO::getId); // 降序
         return selectPage(reqVO, query);
+    }
+
+    /** 关键字匹配列白名单：username/userIp */
+    static Map<String, QueryConditionResolver.FieldMeta<LoginLogDO>> keywordFieldMetas() {
+        Map<String, QueryConditionResolver.FieldMeta<LoginLogDO>> metas = new HashMap<>();
+        metas.put("username", QueryConditionResolver.FieldMeta.<LoginLogDO>builder()
+                .column(LoginLogDO::getUsername).type(QueryConditionResolver.FieldType.STRING).keyword(true).build());
+        metas.put("userIp", QueryConditionResolver.FieldMeta.<LoginLogDO>builder()
+                .column(LoginLogDO::getUserIp).type(QueryConditionResolver.FieldType.STRING).keyword(true).build());
+        return metas;
     }
 
 }

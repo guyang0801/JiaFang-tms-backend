@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.system.service.dict;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.system.controller.admin.dict.vo.DictExportRowVO;
 import cn.iocoder.yudao.module.system.controller.admin.dict.vo.DictExportTaskVO;
 import cn.iocoder.yudao.module.system.controller.admin.dict.vo.type.DictTypePageReqVO;
@@ -37,18 +38,18 @@ public class DictExportTaskService {
     private ExportTaskService exportTaskService;
 
     public DictExportTaskVO submit(DictTypePageReqVO reqVO) {
-        return BeanUtils.toBean(exportTaskService.submit(reqVO, buildSpec()), DictExportTaskVO.class);
+        return BeanUtils.toBean(exportTaskService.submit(reqVO, buildSpec(reqVO)), DictExportTaskVO.class);
     }
 
     public DictExportTaskVO get(String id) {
-        return BeanUtils.toBean(exportTaskService.get(id, buildSpec()), DictExportTaskVO.class);
+        return BeanUtils.toBean(exportTaskService.get(id, buildSpec(null)), DictExportTaskVO.class);
     }
 
     public byte[] download(String id) {
-        return exportTaskService.download(id, buildSpec());
+        return exportTaskService.download(id, buildSpec(null));
     }
 
-    private ExportSpec<DictTypePageReqVO, DictExportRowVO> buildSpec() {
+    private ExportSpec<DictTypePageReqVO, DictExportRowVO> buildSpec(DictTypePageReqVO reqVO) {
         return ExportSpec.<DictTypePageReqVO, DictExportRowVO>builder()
                 .fileName("字典清单.xlsx")
                 .sheetName("字典")
@@ -56,7 +57,24 @@ public class DictExportTaskService {
                 .fetcher(this::buildRows)
                 .downloadUrlPrefix("/system/dict/export-task")
                 .ownerKey(String.valueOf(getLoginUserId()))
+                // DEC-LOG-003 收尾：补传审计字段（可选字段，行为不变）
+                .sourceModule("字典管理")
+                .filterCondition(filterConditionOf(reqVO))
+                .masked(true)
                 .build();
+    }
+
+    /** 筛选条件快照（人话文案）：沿用左栏筛选（keyword/conditions），与导出审计 Tab 口径一致 */
+    private static String filterConditionOf(DictTypePageReqVO reqVO) {
+        List<String> parts = new ArrayList<>();
+        if (StrUtil.isNotBlank(reqVO.getKeyword())) {
+            parts.add("关键字：" + reqVO.getKeyword());
+        }
+        if (reqVO.getConditions() != null) {
+            reqVO.getConditions().forEach(condition ->
+                    parts.add(condition.getField() + " " + condition.getOp() + " " + condition.getValue()));
+        }
+        return parts.isEmpty() ? "无筛选条件" : String.join("；", parts);
     }
 
     /** 类型 + 键值合并清单：沿用左栏筛选条件（keyword/conditions），类型行下挂其键值行 */

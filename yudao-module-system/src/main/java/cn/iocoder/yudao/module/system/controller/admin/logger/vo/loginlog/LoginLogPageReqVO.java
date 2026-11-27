@@ -24,6 +24,9 @@ public class LoginLogPageReqVO extends PageParam {
     @Schema(description = "操作状态", example = "true")
     private Boolean status;
 
+    @Schema(description = "关键字，逗号分隔多关键字，命中用户账号/登录 IP 任一列", example = "admin,127.0.0.1")
+    private String keyword;
+
     @Schema(description = "登录时间", example = "[2022-07-01 00:00:00,2022-07-01 23:59:59]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
