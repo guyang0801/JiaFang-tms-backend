@@ -42,4 +42,11 @@ public class PostRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 
+    @Schema(description = "创建人（creator 原始值，操作人展示名的来源）")
+    private String creator;
+
+    @Schema(description = "操作人（creator 昵称；system/seed 归「系统」，空归「-」）", example = "管理员")
+    @ExcelProperty("操作人")
+    private String creatorName;
+
 }
