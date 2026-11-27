@@ -90,6 +90,28 @@ public interface AdminUserService {
     void updateUserStatus(Long id, Integer status);
 
     /**
+     * 管理员重置用户密码为全局初始密码（G-U07，服务端化：明文不出后端）
+     *
+     * @param id 用户编号
+     */
+    void resetUserPassword(Long id);
+
+    /**
+     * 更新用户锁定状态（G-U08：管理员解锁，lock_status 复位为正常）
+     *
+     * @param id         用户编号
+     * @param lockStatus 锁定状态：0=正常 1=已锁定
+     */
+    void updateUserLockStatus(Long id, Integer lockStatus);
+
+    /**
+     * 到期回收（G-U01）：把到期时间早于当前时间的启用中账号置为停用，并清理其 token
+     *
+     * @return 被停用的账号数
+     */
+    int disableExpiredUsers();
+
+    /**
      * 删除用户
      *
      * @param id 用户编号
@@ -166,6 +188,14 @@ public interface AdminUserService {
      * @return 用户列表
      */
     List<AdminUserDO> getUserListAll();
+
+    /**
+     * 统计指定租户下的账号数（租户额度校验等场景使用）
+     *
+     * @param tenantId 租户编号
+     * @return 账号数
+     */
+    Long getUserCountByTenant(Long tenantId);
 
     /**
      * 校验用户们是否有效。如下情况，视为无效：

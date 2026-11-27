@@ -9,12 +9,15 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.system.controller.admin.user.vo.user.*;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.convert.user.UserConvert;
 import cn.iocoder.yudao.module.system.dal.dataobject.dept.DeptDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.enums.common.SexEnum;
+import cn.iocoder.yudao.module.system.service.common.UserDisplayUtils;
 import cn.iocoder.yudao.module.system.service.dept.DeptService;
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
+import cn.iocoder.yudao.module.system.service.user.UserExportTaskService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -31,8 +34,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -49,6 +54,10 @@ public class UserController {
     private AdminUserService userService;
     @Resource
     private DeptService deptService;
+    @Resource
+    private UserExportTaskService userExportTaskService;
+    @Resource
+    private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
     @Operation(summary = "新增用户")
@@ -100,6 +109,25 @@ public class UserController {
         return success(true);
     }
 
+    @PutMapping("/reset-password")
+    @Operation(summary = "重置用户密码为全局初始密码",
+            description = "前端只传 id；服务端读 USER_INIT_PASSWORD_KEY 配置并落库，明文密码不出后端（G-U07）")
+    @Parameter(name = "id", description = "用户编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('system:user:update-password')")
+    public CommonResult<Boolean> resetUserPassword(@RequestParam("id") Long id) {
+        userService.resetUserPassword(id);
+        return success(true);
+    }
+
+    @PutMapping("/unlock")
+    @Operation(summary = "解锁用户（G-U08）：lock_status 复位为正常")
+    @Parameter(name = "id", description = "用户编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('system:user:update')")
+    public CommonResult<Boolean> unlockUser(@RequestParam("id") Long id) {
+        userService.updateUserLockStatus(id, 0); // 0 = 正常（未锁定）
+        return success(true);
+    }
+
     @GetMapping("/page")
     @Operation(summary = "获得用户分页列表")
     @PreAuthorize("@ss.hasPermission('system:user:query')")
@@ -112,8 +140,10 @@ public class UserController {
         // 拼接数据
         Map<Long, DeptDO> deptMap = deptService.getDeptMap(
                 convertList(pageResult.getList(), AdminUserDO::getDeptId));
-        return success(new PageResult<>(UserConvert.INSTANCE.convertList(pageResult.getList(), deptMap),
-                pageResult.getTotal()));
+        PageResult<UserRespVO> result = new PageResult<>(
+                UserConvert.INSTANCE.convertList(pageResult.getList(), deptMap), pageResult.getTotal());
+        fillCreatorNames(result.getList());
+        return success(result);
     }
 
     @GetMapping("/list")
@@ -154,7 +184,22 @@ public class UserController {
         }
         // 拼接数据
         DeptDO dept = deptService.getDept(user.getDeptId());
-        return success(UserConvert.INSTANCE.convert(user, dept));
+        UserRespVO respVO = UserConvert.INSTANCE.convert(user, dept);
+        fillCreatorNames(Collections.singletonList(respVO));
+        return success(respVO);
+    }
+
+    /** 操作人字段是 varchar：数字按用户 ID 取昵称，system/seed 归为「系统」，其余原样展示（前端契约 token=creator 直接展示昵称） */
+    private void fillCreatorNames(List<UserRespVO> list) {
+        Set<Long> userIds = new HashSet<>();
+        for (UserRespVO vo : list) {
+            Long userId = UserDisplayUtils.parseUserId(vo.getCreator());
+            if (userId != null) {
+                userIds.add(userId);
+            }
+        }
+        UserDisplayUtils.fillCreatorNames(list, UserRespVO::getCreator, UserRespVO::setCreator,
+                adminUserApi.getUserMap(userIds));
     }
 
     @GetMapping("/export-excel")
@@ -170,6 +215,34 @@ public class UserController {
                 convertList(list, AdminUserDO::getDeptId));
         ExcelUtils.write(response, "用户数据.xls", "数据", UserRespVO.class,
                 UserConvert.INSTANCE.convertList(list, deptMap));
+    }
+
+    @PostMapping("/export-task")
+    @Operation(summary = "提交用户异步导出任务")
+    @PreAuthorize("@ss.hasPermission('system:user:export')")
+    public CommonResult<UserExportTaskVO> createExportTask(@Valid @RequestBody UserPageReqVO reqVO) {
+        return success(userExportTaskService.submit(reqVO));
+    }
+
+    @GetMapping("/export-task/{id}")
+    @Operation(summary = "查询用户异步导出任务")
+    @PreAuthorize("@ss.hasPermission('system:user:export')")
+    public CommonResult<UserExportTaskVO> getExportTask(@PathVariable("id") String id) {
+        return success(userExportTaskService.get(id));
+    }
+
+    @GetMapping("/export-task/{id}/download")
+    @Operation(summary = "下载用户异步导出任务结果")
+    @PreAuthorize("@ss.hasPermission('system:user:export')")
+    public void downloadExportTask(@PathVariable("id") String id, HttpServletResponse response) throws IOException {
+        byte[] bytes = userExportTaskService.download(id);
+        if (bytes == null) {
+            response.setStatus(404);
+            return;
+        }
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=user-export.xlsx");
+        response.getOutputStream().write(bytes);
     }
 
     @GetMapping("/get-import-template")

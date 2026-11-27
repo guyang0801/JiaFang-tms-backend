@@ -72,4 +72,20 @@ public class UserRespVO{
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "时间戳格式")
     private LocalDateTime createTime;
 
+    @Schema(description = "操作人（创建人昵称，经 UserDisplayUtils 填充）", example = "芋艿")
+    @ExcelProperty("操作人")
+    private String creator;
+
+    @Schema(description = "账号到期时间（G-U01），NULL 表示不限期", example = "2099-12-31 23:59:59")
+    @ExcelProperty("到期时间")
+    private LocalDateTime expireTime;
+
+    @Schema(description = "账号类型（G-U02）：1=内部账号 2=承运商账号", example = "1")
+    @ExcelProperty("账号类型")
+    private Integer accountType;
+
+    @Schema(description = "锁定状态（G-U02）：0=正常 1=已锁定", example = "0")
+    @ExcelProperty("锁定状态")
+    private Integer lockStatus;
+
 }

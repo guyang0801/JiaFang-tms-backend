@@ -85,6 +85,22 @@ public class AdminUserDO extends TenantBaseDO {
      */
     private Integer status;
     /**
+     * 账号到期时间（缺口 G-U01）
+     *
+     * NULL 表示不限期；启用账号时校验必须晚于当前时间（评审 7）
+     */
+    private LocalDateTime expireTime;
+    /**
+     * 账号类型（缺口 G-U02）：1=内部账号 2=承运商账号（本菜单只允许 1）
+     */
+    private Integer accountType;
+    /**
+     * 锁定状态（缺口 G-U02）：0=正常 1=已锁定（登录连续失败，REQ-100）
+     *
+     * 锁定由登录安全链路写入，30 分钟到期由登录链路惰性复位（G-U08）；管理员可提前解锁
+     */
+    private Integer lockStatus;
+    /**
      * 最后登录IP
      */
     private String loginIp;

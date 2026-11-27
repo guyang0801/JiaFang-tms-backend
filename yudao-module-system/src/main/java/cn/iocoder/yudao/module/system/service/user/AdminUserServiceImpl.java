@@ -13,6 +13,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthRegisterReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.user.vo.profile.UserProfileUpdatePasswordReqVO;
@@ -29,6 +30,7 @@ import cn.iocoder.yudao.module.system.dal.mysql.dept.UserPostMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.user.AdminUserMapper;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import cn.iocoder.yudao.module.system.mq.producer.user.AdminUserProducer;
+import cn.iocoder.yudao.module.system.service.common.UniqueChecker;
 import cn.iocoder.yudao.module.system.service.dept.DeptService;
 import cn.iocoder.yudao.module.system.service.dept.PostService;
 import cn.iocoder.yudao.module.system.service.oauth2.OAuth2TokenService;
@@ -260,10 +262,15 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void updateUserStatus(Long id, Integer status) {
         // 1.1 校验用户存在
-        validateUserExists(id);
+        AdminUserDO user = validateUserExists(id);
         // 1.2 管理员不能禁用
         if (CommonStatusEnum.isDisable(status)) {
             validateUserNotAdmin(id, USER_ADMIN_NOT_ALLOW_DISABLE);
+        }
+        // 1.3 启用时校验到期时间（评审 7，G-U01）：过期账号必须先改到期日，防回收 Job 下周期循环停用
+        if (CommonStatusEnum.ENABLE.getStatus().equals(status)
+                && user.getExpireTime() != null && user.getExpireTime().isBefore(LocalDateTime.now())) {
+            throw exception(USER_EXPIRE_TIME_ALREADY_PAST);
         }
 
         // 2. 更新状态
@@ -279,6 +286,55 @@ public class AdminUserServiceImpl implements AdminUserService {
     }
 
     @Override
+    public void resetUserPassword(Long id) {
+        // 1. 服务端读全局初始密码（G-U07 服务端化）：明文密码不出后端
+        String initPassword = configApi.getConfigValueByKey(USER_INIT_PASSWORD_KEY);
+        if (StrUtil.isEmpty(initPassword)) {
+            throw exception(USER_INIT_PASSWORD_NOT_SET);
+        }
+        // 2. 复用既有改密链路：校验用户存在 + BCrypt 编码落库
+        updateUserPassword(id, initPassword);
+    }
+
+    @Override
+    public void updateUserLockStatus(Long id, Integer lockStatus) {
+        // 1. 校验用户存在
+        validateUserExists(id);
+        // 2. 更新锁定状态（G-U08：管理员解锁，lock_status 复位为正常；锁定写入归登录安全链路）
+        AdminUserDO updateObj = new AdminUserDO();
+        updateObj.setId(id);
+        updateObj.setLockStatus(lockStatus);
+        userMapper.updateById(updateObj);
+    }
+
+    @Override
+    public int disableExpiredUsers() {
+        // 1. 扫描到期且启用中的账号（G-U01 到期回收）
+        List<AdminUserDO> users = userMapper.selectListByExpiredBeforeAndStatus(
+                LocalDateTime.now(), CommonStatusEnum.ENABLE.getStatus());
+        if (CollUtil.isEmpty(users)) {
+            return 0;
+        }
+        List<Long> userIds = convertList(users, AdminUserDO::getId);
+        // 2. 置为停用
+        int count = 0;
+        for (AdminUserDO user : users) {
+            AdminUserDO updateObj = new AdminUserDO();
+            updateObj.setId(user.getId());
+            updateObj.setStatus(CommonStatusEnum.DISABLE.getStatus());
+            count += userMapper.updateById(updateObj);
+        }
+        // 3. 与停用同链路清理 token，已登录会话即时失效
+        oauth2TokenService.removeAdminUserTokens(userIds);
+        return count;
+    }
+
+    /** 锁定状态判断（G-U02）：lock_status=1 已锁定 */
+    private static boolean isLocked(AdminUserDO user) {
+        return Integer.valueOf(1).equals(user.getLockStatus());
+    }
+
+    @Override
     // MySQL 默认的 REPEATABLE_READ 会沿用首次查询的快照，可能漏掉账号校验后、状态更新前提交的令牌。
     // READ_COMMITTED 让撤权查询读取当时已提交的令牌，将这些令牌一并作废。
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
@@ -289,6 +345,10 @@ public class AdminUserServiceImpl implements AdminUserService {
         AdminUserDO user = validateUserExists(id);
         // 1.2 管理员不能删除
         validateUserNotAdmin(id, USER_ADMIN_NOT_ALLOW_DELETE);
+        // 1.3 已锁定账号不可删除（评审 6，G-U08）：必须先解锁
+        if (isLocked(user)) {
+            throw exception(USER_LOCKED_CANNOT_DELETE, user.getUsername());
+        }
 
         // 2.1 删除用户
         if (userMapper.deleteById(id) > 0) {
@@ -308,8 +368,14 @@ public class AdminUserServiceImpl implements AdminUserService {
     // READ_COMMITTED 让撤权查询读取当时已提交的令牌，将这些令牌一并作废。
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void deleteUserList(List<Long> ids) {
-        // 1. 校验不能删除管理员
-        ids.forEach(id -> validateUserNotAdmin(id, USER_ADMIN_NOT_ALLOW_DELETE));
+        // 1. 校验不能删除管理员；已锁定账号不可删除（评审 6），必须先解锁
+        for (Long id : ids) {
+            validateUserNotAdmin(id, USER_ADMIN_NOT_ALLOW_DELETE);
+            AdminUserDO user = validateUserExists(id);
+            if (isLocked(user)) {
+                throw exception(USER_LOCKED_CANNOT_DELETE, user.getUsername());
+            }
+        }
 
         // 2. 删除用户并记录实际受影响的账号，避免账号数据权限变化时误撤权
         List<Long> deletedUserIds = new ArrayList<>();
@@ -402,6 +468,12 @@ public class AdminUserServiceImpl implements AdminUserService {
         return userMapper.selectList();
     }
 
+    @Override
+    public Long getUserCountByTenant(Long tenantId) {
+        // system_users 是租户隔离表：跨租户统计须由调用方以 TenantUtils.execute 切入对应租户上下文
+        return userMapper.selectCount(AdminUserDO::getTenantId, tenantId);
+    }
+
 
     @Override
     public AdminUserDO validateUser(Long id) {
@@ -492,17 +564,14 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (StrUtil.isBlank(username)) {
             return;
         }
-        AdminUserDO user = userMapper.selectByUsername(username);
-        if (user == null) {
-            return;
-        }
-        // 如果 id 为空，说明不用比较是否为相同 id 的用户
-        if (id == null) {
-            throw exception(USER_USERNAME_EXISTS);
-        }
-        if (!user.getId().equals(id)) {
-            throw exception(USER_USERNAME_EXISTS);
-        }
+        // 查重含逻辑删除 scope（评审 1，DEC-017 全局唯一）：软删后重建同 username 必须被拦截
+        // system_users 是租户隔离表：全局唯一语义须绕过租户过滤（TenantUtils.executeIgnore）
+        Boolean exists = TenantUtils.executeIgnore(() -> (id == null
+                ? userMapper.selectIdByUsernameIncludingDeleted(username)
+                : userMapper.selectIdByUsernameIncludingDeletedExcludingId(username, id)) != null);
+        UniqueChecker.check("username", username, id, USER_USERNAME_EXISTS,
+                UniqueChecker.UniqueScope.ALL_LOGICAL_ROWS,
+                (field, value) -> Boolean.TRUE.equals(exists));
     }
 
     @VisibleForTesting
@@ -599,6 +668,12 @@ public class AdminUserServiceImpl implements AdminUserService {
             // 2.2.1 判断如果不存在，在进行插入
             AdminUserDO existUser = userMapper.selectByUsername(importUser.getUsername());
             if (existUser == null) {
+                // 查重含逻辑删除 scope（评审 1，DEC-017 全局唯一）：仅存在软删行时同样视为账号已存在，禁止重建；绕过租户过滤
+                if (Boolean.TRUE.equals(TenantUtils.executeIgnore(() ->
+                        userMapper.selectIdByUsernameIncludingDeleted(importUser.getUsername()) != null))) {
+                    respVO.getFailureUsernames().put(importUser.getUsername(), USER_USERNAME_EXISTS.getMsg());
+                    return;
+                }
                 userMapper.insert(BeanUtils.toBean(importUser, AdminUserDO.class)
                         .setPassword(encodePassword(initPassword)).setPostIds(new HashSet<>())); // 设置默认密码及空岗位编号数组
                 respVO.getCreateUsernames().add(importUser.getUsername());
