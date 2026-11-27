@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.system.service.dict;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -64,7 +65,17 @@ public class DictTypeServiceImpl implements DictTypeService {
     @Override
     public void updateDictType(DictTypeSaveReqVO updateReqVO) {
         // 校验自己存在
-        validateDictTypeExists(updateReqVO.getId());
+        DictTypeDO existing = validateDictTypeExists(updateReqVO.getId());
+        // 预置锁定守卫（DEC-DICT-004/007）：预置类型禁改 type；common_status 禁停用（全系统状态选项依赖源）
+        if (DictConstants.isPresetType(existing.getType())) {
+            if (!existing.getType().equals(updateReqVO.getType())) {
+                throw exception(DICT_TYPE_PRESET_LOCKED);
+            }
+            if (DictConstants.COMMON_STATUS.equals(existing.getType())
+                    && CommonStatusEnum.DISABLE.getStatus().equals(updateReqVO.getStatus())) {
+                throw exception(DICT_TYPE_PRESET_STATUS_LOCKED);
+            }
+        }
         // 校验字典类型的名字的唯一性
         validateDictTypeNameUnique(updateReqVO.getId(), updateReqVO.getName());
         // 校验字典类型的类型的唯一性
@@ -79,6 +90,10 @@ public class DictTypeServiceImpl implements DictTypeService {
     public void deleteDictType(Long id) {
         // 校验是否存在
         DictTypeDO dictType = validateDictTypeExists(id);
+        // 预置锁定守卫（DEC-DICT-004）：预置类型禁删
+        if (DictConstants.isPresetType(dictType.getType())) {
+            throw exception(DICT_TYPE_PRESET_LOCKED);
+        }
         // 校验是否有字典数据
         if (dictDataService.getDictDataCountByDictType(dictType.getType()) > 0) {
             throw exception(DICT_TYPE_HAS_CHILDREN);
@@ -92,6 +107,10 @@ public class DictTypeServiceImpl implements DictTypeService {
         // 1. 校验是否有字典数据
         List<DictTypeDO> dictTypes = dictTypeMapper.selectByIds(ids);
         dictTypes.forEach(dictType -> {
+            // 预置锁定守卫（DEC-DICT-004）：预置类型禁删
+            if (DictConstants.isPresetType(dictType.getType())) {
+                throw exception(DICT_TYPE_PRESET_LOCKED);
+            }
             if (dictDataService.getDictDataCountByDictType(dictType.getType()) > 0) {
                 throw exception(DICT_TYPE_HAS_CHILDREN);
             }

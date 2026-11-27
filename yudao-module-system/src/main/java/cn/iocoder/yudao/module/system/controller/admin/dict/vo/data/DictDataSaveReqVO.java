@@ -5,8 +5,11 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 @Schema(description = "管理后台 - 字典数据创建/修改 Request VO")
@@ -18,6 +21,8 @@ public class DictDataSaveReqVO {
 
     @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "显示顺序不能为空")
+    @Min(value = 1, message = "显示顺序最小为 1")
+    @Max(value = 200, message = "显示顺序最大为 200")
     private Integer sort;
 
     @Schema(description = "字典标签", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道")
@@ -41,6 +46,8 @@ public class DictDataSaveReqVO {
     private Integer status;
 
     @Schema(description = "颜色类型,default、primary、success、info、warning、danger", example = "default")
+    @Pattern(regexp = "^(default|primary|success|info|warning|danger)$",
+            message = "颜色样式只能是 default、primary、success、info、warning、danger 之一")
     private String colorType;
 
     @Schema(description = "css 样式", example = "btn-visible")

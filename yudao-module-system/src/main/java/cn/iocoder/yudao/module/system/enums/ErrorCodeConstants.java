@@ -50,6 +50,9 @@ public interface ErrorCodeConstants {
     ErrorCode USER_REGISTER_DISABLED = new ErrorCode(1_002_003_011, "注册功能已关闭");
     ErrorCode USER_ADMIN_NOT_ALLOW_DISABLE = new ErrorCode(1_002_003_012, "超级管理员或租户管理员账号不能禁用");
     ErrorCode USER_ADMIN_NOT_ALLOW_DELETE = new ErrorCode(1_002_003_013, "超级管理员或租户管理员账号不能删除");
+    ErrorCode USER_LOCKED_CANNOT_DELETE = new ErrorCode(1_002_003_014, "账号【{}】已锁定，请先解锁后再删除");
+    ErrorCode USER_EXPIRE_TIME_ALREADY_PAST = new ErrorCode(1_002_003_015, "到期时间已过期，请先修改到期日");
+    ErrorCode USER_INIT_PASSWORD_NOT_SET = new ErrorCode(1_002_003_016, "全局初始密码未配置，无法重置密码");
 
     // ========== 部门模块 1-002-004-000 ==========
     ErrorCode DEPT_NAME_DUPLICATE = new ErrorCode(1_002_004_000, "已经存在该名字的部门");
@@ -60,6 +63,22 @@ public interface ErrorCodeConstants {
     ErrorCode DEPT_NOT_ENABLE = new ErrorCode(1_002_004_006, "部门({})不处于开启状态，不允许选择");
     ErrorCode DEPT_PARENT_IS_CHILD = new ErrorCode(1_002_004_007, "不能设置自己的子部门为父部门");
     ErrorCode DEPT_NOT_IN_SCOPE = new ErrorCode(1_002_004_008, "部门({})不在数据权限范围内，禁止操作");
+
+    // ========== 组织管理（部门表扩展，MOD-009 菜单 02）1-002-004-100 起，与原生部门码段隔离 ==========
+    ErrorCode ORG_NOT_EXISTS = new ErrorCode(1_002_004_100, "组织节点不存在或无权限");
+    ErrorCode ORG_ROOT_DELETE = new ErrorCode(1_002_004_101, "根组织为系统内置，不可删除");
+    ErrorCode ORG_ROOT_STOP = new ErrorCode(1_002_004_102, "根组织为系统内置，不可停用");
+    ErrorCode ORG_ROOT_MOVE = new ErrorCode(1_002_004_103, "根组织为系统内置，不可移动");
+    ErrorCode ORG_ROOT_PARENT = new ErrorCode(1_002_004_104, "根组织不可变更上级组织");
+    ErrorCode ORG_DEPTH_EXCEED = new ErrorCode(1_002_004_105, "最多支持五级组织架构");
+    ErrorCode ORG_NAME_DUPLICATE = new ErrorCode(1_002_004_106, "同级组织名称不可重复：{}");
+    ErrorCode ORG_CODE_DUPLICATE = new ErrorCode(1_002_004_107, "组织编码在当前租户内已存在：{}");
+    ErrorCode ORG_PARENT_NOT_EXISTS = new ErrorCode(1_002_004_108, "父节点不存在或不属于当前租户");
+    ErrorCode ORG_CYCLE = new ErrorCode(1_002_004_109, "不能将节点挂到自己的下级");
+    ErrorCode ORG_STOP_HAS_USERS = new ErrorCode(1_002_004_110, "组织「{}」下存在账号，不允许停用，请先处理该组织下的账号");
+    ErrorCode ORG_DELETE_HAS_USERS = new ErrorCode(1_002_004_111, "组织「{}」下存在账号，不允许删除，请先处理该组织下的账号");
+    ErrorCode ORG_PARENT_NOT_ENABLED = new ErrorCode(1_002_004_112, "父节点已停用，不允许在其下新增组织");
+    ErrorCode ORG_NAME_REQUIRED = new ErrorCode(1_002_004_113, "组织名称不能为空");
 
     // ========== 岗位模块 1-002-005-000 ==========
     ErrorCode POST_NOT_FOUND = new ErrorCode(1_002_005_000, "当前岗位不存在");
@@ -73,11 +92,15 @@ public interface ErrorCodeConstants {
     ErrorCode DICT_TYPE_NAME_DUPLICATE = new ErrorCode(1_002_006_003, "已经存在该名字的字典类型");
     ErrorCode DICT_TYPE_TYPE_DUPLICATE = new ErrorCode(1_002_006_004, "已经存在该类型的字典类型");
     ErrorCode DICT_TYPE_HAS_CHILDREN = new ErrorCode(1_002_006_005, "无法删除，该字典类型还有字典数据");
+    ErrorCode DICT_TYPE_PRESET_LOCKED = new ErrorCode(1_002_006_006, "系统预置字典已锁定，编码不可修改、不可删除");
+    ErrorCode DICT_TYPE_PRESET_STATUS_LOCKED = new ErrorCode(1_002_006_007, "「通用启停」是全系统状态选项的依赖源，不可停用");
+    ErrorCode DICT_TYPE_PRESET_CREATE_LOCKED = new ErrorCode(1_002_006_008, "系统预置字典不可新增键值");
 
     // ========== 字典数据 1-002-007-000 ==========
     ErrorCode DICT_DATA_NOT_EXISTS = new ErrorCode(1_002_007_001, "当前字典数据不存在");
     ErrorCode DICT_DATA_NOT_ENABLE = new ErrorCode(1_002_007_002, "字典数据({})不处于开启状态，不允许选择");
     ErrorCode DICT_DATA_VALUE_DUPLICATE = new ErrorCode(1_002_007_003, "已经存在该值的字典数据");
+    ErrorCode DICT_DATA_PRESET_LOCKED = new ErrorCode(1_002_007_004, "系统预置字典值已锁定，键值不可修改、不可删除");
 
     // ========== 通知公告 1-002-008-000 ==========
     ErrorCode NOTICE_NOT_FOUND = new ErrorCode(1_002_008_001, "当前通知公告不存在");
@@ -117,6 +140,10 @@ public interface ErrorCodeConstants {
     ErrorCode TENANT_CAN_NOT_UPDATE_SYSTEM = new ErrorCode(1_002_015_003, "系统租户不能进行修改、删除等操作！");
     ErrorCode TENANT_NAME_DUPLICATE = new ErrorCode(1_002_015_004, "名字为【{}】的租户已存在");
     ErrorCode TENANT_WEBSITE_DUPLICATE = new ErrorCode(1_002_015_005, "域名为【{}】的租户已存在");
+    ErrorCode TENANT_CODE_DUPLICATE = new ErrorCode(1_002_015_006, "租户编码【{}】已存在");
+    ErrorCode TENANT_CAN_NOT_DELETE_ENABLED = new ErrorCode(1_002_015_007, "启用中的租户不可删除，请先停用");
+    ErrorCode TENANT_ACCOUNT_COUNT_LOWER_THAN_USED = new ErrorCode(1_002_015_008, "账号额度不可低于当前已有账号数（当前 {} 个），请先移除多余账号");
+    ErrorCode TENANT_STATUS_INVALID = new ErrorCode(1_002_015_009, "租户状态值不合法");
 
     // ========== 租户套餐 1-002-016-000 ==========
     ErrorCode TENANT_PACKAGE_NOT_EXISTS = new ErrorCode(1_002_016_000, "租户套餐不存在");

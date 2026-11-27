@@ -64,6 +64,10 @@ public class DictDataServiceImpl implements DictDataService {
 
     @Override
     public Long createDictData(DictDataSaveReqVO createReqVO) {
+        // 预置锁定守卫（DEC-DICT-004/007）：预置类型下禁新增键值（十二态「照代码逐字抄，一个不多一个不少」）
+        if (DictConstants.isPresetType(createReqVO.getDictType())) {
+            throw exception(DICT_TYPE_PRESET_CREATE_LOCKED);
+        }
         // 校验字典类型有效
         validateDictTypeExists(createReqVO.getDictType());
         // 校验字典数据的值的唯一性
@@ -78,7 +82,16 @@ public class DictDataServiceImpl implements DictDataService {
     @Override
     public void updateDictData(DictDataSaveReqVO updateReqVO) {
         // 校验自己存在
-        validateDictDataExists(updateReqVO.getId());
+        DictDataDO existing = validateDictDataExists(updateReqVO.getId());
+        // 预置锁定守卫（DEC-DICT-004）：预置类型下的数据禁改 dictType、禁改 value
+        if (DictConstants.isPresetType(existing.getDictType())) {
+            if (!existing.getDictType().equals(updateReqVO.getDictType())) {
+                throw exception(DICT_TYPE_PRESET_LOCKED);
+            }
+            if (!existing.getValue().equals(updateReqVO.getValue())) {
+                throw exception(DICT_DATA_PRESET_LOCKED);
+            }
+        }
         // 校验字典类型有效
         validateDictTypeExists(updateReqVO.getDictType());
         // 校验字典数据的值的唯一性
@@ -92,7 +105,11 @@ public class DictDataServiceImpl implements DictDataService {
     @Override
     public void deleteDictData(Long id) {
         // 校验是否存在
-        validateDictDataExists(id);
+        DictDataDO existing = validateDictDataExists(id);
+        // 预置锁定守卫（DEC-DICT-004）：预置值禁删，只允许停用
+        if (DictConstants.isPresetType(existing.getDictType())) {
+            throw exception(DICT_DATA_PRESET_LOCKED);
+        }
 
         // 删除字典数据
         dictDataMapper.deleteById(id);
@@ -100,6 +117,13 @@ public class DictDataServiceImpl implements DictDataService {
 
     @Override
     public void deleteDictDataList(List<Long> ids) {
+        // 预置锁定守卫（DEC-DICT-004）：预置值禁删
+        List<DictDataDO> dictDataList = dictDataMapper.selectByIds(ids);
+        dictDataList.forEach(dictData -> {
+            if (DictConstants.isPresetType(dictData.getDictType())) {
+                throw exception(DICT_DATA_PRESET_LOCKED);
+            }
+        });
         dictDataMapper.deleteByIds(ids);
     }
 
@@ -124,14 +148,15 @@ public class DictDataServiceImpl implements DictDataService {
     }
 
     @VisibleForTesting
-    public void validateDictDataExists(Long id) {
+    public DictDataDO validateDictDataExists(Long id) {
         if (id == null) {
-            return;
+            return null;
         }
         DictDataDO dictData = dictDataMapper.selectById(id);
         if (dictData == null) {
             throw exception(DICT_DATA_NOT_EXISTS);
         }
+        return dictData;
     }
 
     @VisibleForTesting

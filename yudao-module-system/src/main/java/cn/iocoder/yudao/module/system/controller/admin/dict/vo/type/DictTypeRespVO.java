@@ -38,4 +38,10 @@ public class DictTypeRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "时间戳格式")
     private LocalDateTime createTime;
 
+    @Schema(description = "创建人（creator 原始值，操作人展示名的来源）")
+    private String creator;
+
+    @Schema(description = "操作人昵称（creator 翻译，不入 Excel）", example = "管理员01")
+    private String creatorName;
+
 }

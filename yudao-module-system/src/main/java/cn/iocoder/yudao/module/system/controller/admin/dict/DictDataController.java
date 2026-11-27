@@ -12,6 +12,8 @@ import cn.iocoder.yudao.module.system.controller.admin.dict.vo.data.DictDataResp
 import cn.iocoder.yudao.module.system.controller.admin.dict.vo.data.DictDataSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.dict.vo.data.DictDataSimpleRespVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.dict.DictDataDO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.service.common.UserDisplayUtils;
 import cn.iocoder.yudao.module.system.service.dict.DictDataService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -24,7 +26,10 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -37,6 +42,22 @@ public class DictDataController {
 
     @Resource
     private DictDataService dictDataService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+
+    /** 操作人：creator 数字按用户 ID 取昵称，system/seed 归「系统」，其余原样（公共能力 UserDisplayUtils） */
+    private void fillCreatorNames(List<DictDataRespVO> list) {
+        Set<Long> userIds = new HashSet<>();
+        for (DictDataRespVO vo : list) {
+            Long userId = UserDisplayUtils.parseUserId(vo.getCreator());
+            if (userId != null) {
+                userIds.add(userId);
+            }
+        }
+        UserDisplayUtils.fillCreatorNames(list, DictDataRespVO::getCreator, DictDataRespVO::setCreatorName,
+                adminUserApi.getUserMap(userIds));
+    }
 
     @PostMapping("/create")
     @Operation(summary = "新增字典数据")
@@ -86,7 +107,9 @@ public class DictDataController {
     @PreAuthorize("@ss.hasPermission('system:dict:query')")
     public CommonResult<PageResult<DictDataRespVO>> getDictTypePage(@Valid DictDataPageReqVO pageReqVO) {
         PageResult<DictDataDO> pageResult = dictDataService.getDictDataPage(pageReqVO);
-        return success(BeanUtils.toBean(pageResult, DictDataRespVO.class));
+        PageResult<DictDataRespVO> result = BeanUtils.toBean(pageResult, DictDataRespVO.class);
+        fillCreatorNames(result.getList());
+        return success(result);
     }
 
     @GetMapping(value = "/get")
@@ -95,7 +118,9 @@ public class DictDataController {
     @PreAuthorize("@ss.hasPermission('system:dict:query')")
     public CommonResult<DictDataRespVO> getDictData(@RequestParam("id") Long id) {
         DictDataDO dictData = dictDataService.getDictData(id);
-        return success(BeanUtils.toBean(dictData, DictDataRespVO.class));
+        DictDataRespVO respVO = BeanUtils.toBean(dictData, DictDataRespVO.class);
+        fillCreatorNames(Collections.singletonList(respVO));
+        return success(respVO);
     }
 
     @GetMapping("/export-excel")

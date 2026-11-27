@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.system.controller.admin.dict.vo.type.DictTypeResp
 import cn.iocoder.yudao.module.system.controller.admin.dict.vo.type.DictTypeSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.dict.vo.type.DictTypeSimpleRespVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.dict.DictTypeDO;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.service.common.UserDisplayUtils;
 import cn.iocoder.yudao.module.system.service.dict.DictTypeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,7 +25,10 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -36,6 +41,22 @@ public class DictTypeController {
 
     @Resource
     private DictTypeService dictTypeService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+
+    /** 操作人：creator 数字按用户 ID 取昵称，system/seed 归「系统」，其余原样（公共能力 UserDisplayUtils） */
+    private void fillCreatorNames(List<DictTypeRespVO> list) {
+        Set<Long> userIds = new HashSet<>();
+        for (DictTypeRespVO vo : list) {
+            Long userId = UserDisplayUtils.parseUserId(vo.getCreator());
+            if (userId != null) {
+                userIds.add(userId);
+            }
+        }
+        UserDisplayUtils.fillCreatorNames(list, DictTypeRespVO::getCreator, DictTypeRespVO::setCreatorName,
+                adminUserApi.getUserMap(userIds));
+    }
 
     @PostMapping("/create")
     @Operation(summary = "创建字典类型")
@@ -76,7 +97,9 @@ public class DictTypeController {
     @PreAuthorize("@ss.hasPermission('system:dict:query')")
     public CommonResult<PageResult<DictTypeRespVO>> pageDictTypes(@Valid DictTypePageReqVO pageReqVO) {
         PageResult<DictTypeDO> pageResult = dictTypeService.getDictTypePage(pageReqVO);
-        return success(BeanUtils.toBean(pageResult, DictTypeRespVO.class));
+        PageResult<DictTypeRespVO> result = BeanUtils.toBean(pageResult, DictTypeRespVO.class);
+        fillCreatorNames(result.getList());
+        return success(result);
     }
 
     @Operation(summary = "/查询字典类型详细")
@@ -85,7 +108,9 @@ public class DictTypeController {
     @PreAuthorize("@ss.hasPermission('system:dict:query')")
     public CommonResult<DictTypeRespVO> getDictType(@RequestParam("id") Long id) {
         DictTypeDO dictType = dictTypeService.getDictType(id);
-        return success(BeanUtils.toBean(dictType, DictTypeRespVO.class));
+        DictTypeRespVO respVO = BeanUtils.toBean(dictType, DictTypeRespVO.class);
+        fillCreatorNames(Collections.singletonList(respVO));
+        return success(respVO);
     }
 
     @GetMapping(value = {"/list-all-simple", "simple-list"})
