@@ -11,4 +11,9 @@ public interface ExportTaskStore {
 
     ExportTask get(String id);
 
+    /**
+     * 全量任务快照副本（审计分页用；禁暴露内部 Map）
+     */
+    java.util.List<ExportTask> list();
+
 }

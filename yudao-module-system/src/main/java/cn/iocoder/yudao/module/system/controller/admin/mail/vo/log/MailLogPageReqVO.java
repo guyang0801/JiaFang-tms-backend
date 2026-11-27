@@ -8,6 +8,7 @@ import lombok.ToString;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
@@ -38,5 +39,11 @@ public class MailLogPageReqVO extends PageParam {
     @Schema(description = "发送时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] sendTime;
+
+    @Schema(description = "多关键字（逗号分隔，跨收件邮箱/模板标题做 OR 匹配）", example = "76854@qq.com,测试标题")
+    private String keyword;
+
+    @Schema(description = "高级搜索结构化条件，字段白名单：toMails/templateTitle/sendStatus/sendTime/createTime")
+    private List<MailLogQueryConditionVO> conditions;
 
 }

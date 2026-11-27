@@ -13,6 +13,12 @@ import jakarta.annotation.Resource;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.NOTIFY_MESSAGE_DELETE_NOT_OWNER;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.NOTIFY_MESSAGE_DELETE_UNREAD;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.NOTIFY_MESSAGE_NOT_EXISTS;
 
 /**
  * 站内信 Service 实现类
@@ -70,6 +76,33 @@ public class NotifyMessageServiceImpl implements NotifyMessageService {
     @Override
     public int updateAllNotifyMessageRead(Long userId, Integer userType) {
         return notifyMessageMapper.updateListRead(userId, userType);
+    }
+
+    @Override
+    public void deleteMyNotifyMessage(Long id, Long userId, Integer userType) {
+        NotifyMessageDO message = notifyMessageMapper.selectById(id);
+        if (message == null) {
+            throw exception(NOTIFY_MESSAGE_NOT_EXISTS);
+        }
+        // 服务端硬校验①：本人归属（my 端点仅挂登录权限，越权一律拦截）
+        if (!Objects.equals(message.getUserId(), userId) || !Objects.equals(message.getUserType(), userType)) {
+            throw exception(NOTIFY_MESSAGE_DELETE_NOT_OWNER);
+        }
+        // 服务端硬校验②：未读禁删
+        if (Boolean.FALSE.equals(message.getReadStatus())) {
+            throw exception(NOTIFY_MESSAGE_DELETE_UNREAD);
+        }
+        notifyMessageMapper.deleteById(id);
+    }
+
+    @Override
+    public void deleteNotifyMessage(Long id) {
+        // 管理侧删除任意站内信记录：仅校验存在，不做归属/已读限制（与 deleteMyNotifyMessage 的硬校验语义不同）
+        NotifyMessageDO message = notifyMessageMapper.selectById(id);
+        if (message == null) {
+            throw exception(NOTIFY_MESSAGE_NOT_EXISTS);
+        }
+        notifyMessageMapper.deleteById(id);
     }
 
 }

@@ -5,12 +5,14 @@ import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.controller.admin.notify.vo.template.NotifyTemplatePageReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.notify.vo.template.NotifyTemplateRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.notify.vo.template.NotifyTemplateSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.notify.vo.template.NotifyTemplateSendReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.notify.vo.template.NotifyTemplateSimpleRespVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.notify.NotifyTemplateDO;
+import cn.iocoder.yudao.module.system.service.common.UserDisplayUtils;
 import cn.iocoder.yudao.module.system.service.notify.NotifySendService;
 import cn.iocoder.yudao.module.system.service.notify.NotifyTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,7 +24,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -37,6 +42,9 @@ public class NotifyTemplateController {
 
     @Resource
     private NotifySendService notifySendService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
     @Operation(summary = "创建站内信模版")
@@ -77,7 +85,16 @@ public class NotifyTemplateController {
     @PreAuthorize("@ss.hasPermission('system:notify-template:query')")
     public CommonResult<NotifyTemplateRespVO> getNotifyTemplate(@RequestParam("id") Long id) {
         NotifyTemplateDO template = notifyTemplateService.getNotifyTemplate(id);
-        return success(BeanUtils.toBean(template, NotifyTemplateRespVO.class));
+        NotifyTemplateRespVO respVO = BeanUtils.toBean(template, NotifyTemplateRespVO.class);
+        // 操作人：creator 数字按用户 ID 取昵称，system/seed 归「系统」，其余原样（公共能力 UserDisplayUtils，不抽私有样板）
+        Set<Long> userIds = new HashSet<>();
+        Long userId = UserDisplayUtils.parseUserId(respVO.getCreator());
+        if (userId != null) {
+            userIds.add(userId);
+        }
+        UserDisplayUtils.fillCreatorNames(Collections.singletonList(respVO),
+                NotifyTemplateRespVO::getCreator, NotifyTemplateRespVO::setCreatorName, adminUserApi.getUserMap(userIds));
+        return success(respVO);
     }
 
     @GetMapping("/page")
@@ -85,7 +102,18 @@ public class NotifyTemplateController {
     @PreAuthorize("@ss.hasPermission('system:notify-template:query')")
     public CommonResult<PageResult<NotifyTemplateRespVO>> getNotifyTemplatePage(@Valid NotifyTemplatePageReqVO pageVO) {
         PageResult<NotifyTemplateDO> pageResult = notifyTemplateService.getNotifyTemplatePage(pageVO);
-        return success(BeanUtils.toBean(pageResult, NotifyTemplateRespVO.class));
+        PageResult<NotifyTemplateRespVO> result = BeanUtils.toBean(pageResult, NotifyTemplateRespVO.class);
+        // 操作人：creator 数字按用户 ID 取昵称，system/seed 归「系统」，其余原样（公共能力 UserDisplayUtils，不抽私有样板）
+        Set<Long> userIds = new HashSet<>();
+        for (NotifyTemplateRespVO vo : result.getList()) {
+            Long userId = UserDisplayUtils.parseUserId(vo.getCreator());
+            if (userId != null) {
+                userIds.add(userId);
+            }
+        }
+        UserDisplayUtils.fillCreatorNames(result.getList(),
+                NotifyTemplateRespVO::getCreator, NotifyTemplateRespVO::setCreatorName, adminUserApi.getUserMap(userIds));
+        return success(result);
     }
 
     @GetMapping({"/list-all-simple", "/simple-list"})

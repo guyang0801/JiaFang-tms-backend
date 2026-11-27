@@ -8,6 +8,7 @@ import lombok.ToString;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
@@ -38,5 +39,11 @@ public class SmsTemplatePageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     @Schema(description = "创建时间")
     private LocalDateTime[] createTime;
+
+    @Schema(description = "多关键字（逗号分隔，跨模板名称/编码/内容做 OR 匹配）", example = "test_01,您好")
+    private String keyword;
+
+    @Schema(description = "高级搜索结构化条件，字段白名单：name/code/content/channelId/type/status/createTime")
+    private List<SmsTemplateQueryConditionVO> conditions;
 
 }

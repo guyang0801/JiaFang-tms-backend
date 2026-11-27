@@ -26,4 +26,15 @@ public class ExportSpec<TReq, TResp> {
     private Predicate<TReq> submitGuard;
     private Predicate<String> readGuard;
 
+    // ======================= 审计声明（DEC-LOG-003 泛化，全可选，缺省 null 不影响存量调用方） =======================
+
+    /** 来源模块标识（如 操作日志/登录日志/字典管理），提交时随任务快照落 store */
+    private String sourceModule;
+    /** 筛选条件快照（人话文案），提交时随任务快照落 store */
+    private String filterCondition;
+    /** 是否已脱敏，提交时随任务快照落 store */
+    private Boolean masked;
+    /** 导出人昵称快照，提交时落 store；缺省时公共服务按登录用户补取 */
+    private String exporterName;
+
 }

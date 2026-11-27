@@ -52,4 +52,12 @@ public interface NotifySendService {
         throw new UnsupportedOperationException("暂时不支持该操作，感兴趣可以实现该功能哟！");
     }
 
+    /**
+     * 重发站内信：按原记录快照（模板编码 + 参数 + 原收件人）重新发送，生成新记录、原记录不动
+     *
+     * @param id 原站内信编号
+     * @return 新站内信编号
+     */
+    Long resendNotifyMessage(Long id);
+
 }

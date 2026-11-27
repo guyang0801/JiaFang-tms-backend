@@ -27,6 +27,7 @@ public interface ErrorCodeConstants {
     ErrorCode MENU_EXISTS_CHILDREN = new ErrorCode(1_002_001_004, "存在子菜单，无法删除");
     ErrorCode MENU_PARENT_NOT_DIR_OR_MENU = new ErrorCode(1_002_001_005, "父菜单的类型必须是目录或者菜单");
     ErrorCode MENU_COMPONENT_NAME_DUPLICATE = new ErrorCode(1_002_001_006, "已经存在该组件名的菜单");
+    ErrorCode MENU_REFERENCED_BY_ROLE_OR_PACKAGE = new ErrorCode(1_002_001_007, "菜单已被引用，无法删除：{}");
 
     // ========== 角色模块 1-002-002-000 ==========
     ErrorCode ROLE_NOT_EXISTS = new ErrorCode(1_002_002_000, "角色不存在");
@@ -151,6 +152,10 @@ public interface ErrorCodeConstants {
     ErrorCode TENANT_PACKAGE_DISABLE = new ErrorCode(1_002_016_002, "名字为【{}】的租户套餐已被禁用");
     ErrorCode TENANT_PACKAGE_NAME_DUPLICATE = new ErrorCode(1_002_016_003, "已经存在该名字的租户套餐");
 
+    // ========== 企业信息（甲方主体档案，MOD-009 菜单 09）1-002-019-000 起 ==========
+    ErrorCode COMPANY_INFO_NOT_EXISTS = new ErrorCode(1_002_019_000, "企业档案不存在");
+    ErrorCode COMPANY_INFO_CODE_DUPLICATE = new ErrorCode(1_002_019_001, "企业编码【{}】已存在");
+
     // ========== 社交用户 1-002-018-000 ==========
     ErrorCode SOCIAL_USER_AUTH_FAILURE = new ErrorCode(1_002_018_000, "社交授权失败，原因是：{}");
     ErrorCode SOCIAL_USER_NOT_FOUND = new ErrorCode(1_002_018_001, "社交授权失败，找不到对应的用户");
@@ -199,6 +204,13 @@ public interface ErrorCodeConstants {
     ErrorCode NOTIFY_TEMPLATE_CODE_DUPLICATE = new ErrorCode(1_002_026_001, "已经存在编码为【{}】的站内信模板");
 
     // ========== 站内信模版 1-002-027-000 ==========
+    ErrorCode NOTIFY_TEMPLATE_HAS_MESSAGE = new ErrorCode(1_002_027_000, "站内信模板已被消息记录引用，无法删除");
+
+    // ========== 站内信消息 1-002-027-100 起 ==========
+    ErrorCode NOTIFY_MESSAGE_NOT_EXISTS = new ErrorCode(1_002_027_100, "站内信消息不存在");
+    ErrorCode NOTIFY_MESSAGE_RESEND_TEMPLATE_DISABLED = new ErrorCode(1_002_027_101, "站内信模板已停用或删除，无法重发");
+    ErrorCode NOTIFY_MESSAGE_DELETE_NOT_OWNER = new ErrorCode(1_002_027_102, "无权删除他人的站内信");
+    ErrorCode NOTIFY_MESSAGE_DELETE_UNREAD = new ErrorCode(1_002_027_103, "未读站内信不可删除，请先标记已读");
 
     // ========== 站内信发送 1-002-028-000 ==========
     ErrorCode NOTIFY_SEND_TEMPLATE_PARAM_MISS = new ErrorCode(1_002_028_000, "模板参数({})缺失");

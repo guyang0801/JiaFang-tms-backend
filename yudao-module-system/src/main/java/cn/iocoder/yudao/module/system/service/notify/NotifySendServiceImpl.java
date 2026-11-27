@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.system.service.notify;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
+import cn.iocoder.yudao.module.system.dal.dataobject.notify.NotifyMessageDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.notify.NotifyTemplateDO;
 import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +56,22 @@ public class NotifySendServiceImpl implements NotifySendService {
         // 发送站内信
         String content = notifyTemplateService.formatNotifyTemplateContent(template.getContent(), templateParams);
         return notifyMessageService.createNotifyMessage(userId, userType, template, content, templateParams);
+    }
+
+    @Override
+    public Long resendNotifyMessage(Long id) {
+        // 校验原记录存在
+        NotifyMessageDO message = notifyMessageService.getNotifyMessage(id);
+        if (message == null) {
+            throw exception(NOTIFY_MESSAGE_NOT_EXISTS);
+        }
+        // 校验模板存在且启用（停用/删除拦截重发；快照里的编码可能已指向新模板，以 templateId 现值为准）
+        NotifyTemplateDO template = notifyTemplateService.getNotifyTemplate(message.getTemplateId());
+        if (template == null || Objects.equals(template.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+            throw exception(NOTIFY_MESSAGE_RESEND_TEMPLATE_DISABLED);
+        }
+        // 按快照重发：原收件人（管理端用户）+ 模板编码 + 原参数；sendSingleNotify 内部再校验参数并格式化内容，原记录不动
+        return sendSingleNotifyToAdmin(message.getUserId(), template.getCode(), message.getTemplateParams());
     }
 
     @VisibleForTesting

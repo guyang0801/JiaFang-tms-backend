@@ -1,20 +1,24 @@
 package cn.iocoder.yudao.module.system.controller.admin.notice;
 
 import cn.hutool.core.lang.Assert;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.infra.api.sse.SseSenderApi;
-import cn.iocoder.yudao.module.infra.api.websocket.WebSocketSenderApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.controller.admin.notice.vo.NoticePageReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.notice.vo.NoticeRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.notice.vo.NoticeSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.notice.NoticeDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.notify.NotifyTemplateDO;
 import cn.iocoder.yudao.module.system.service.notice.NoticeService;
+import cn.iocoder.yudao.module.system.service.notify.NotifyMessageService;
+import cn.iocoder.yudao.module.system.service.notify.NotifySendService;
+import cn.iocoder.yudao.module.system.service.notify.NotifyTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -22,10 +26,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
-import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
 @Tag(name = "管理后台 - 通知公告")
@@ -34,16 +39,32 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @Validated
 public class NoticeController {
 
-    private static final String TRANSPORT_WEBSOCKET = "WEBSOCKET";
-    private static final String TRANSPORT_SSE = "SSE";
+    /**
+     * 公告推送的站内信模板约定编码：存在且启用、且占位符全部落在 {title}/{content} 内时经 NotifySendService 发送；
+     * 否则按内置「通知公告」语义直发内容（S4 定口径 DEC-005 站内信为主）。
+     */
+    private static final String NOTICE_PUSH_TEMPLATE_CODE = "notice";
 
+    /**
+     * 全仓 grep 核查结论（S5 改造前）：/system/notice/push 的后端实现与调用点仅本端点一处；
+     * 前端唯一调用方为通知公告菜单（tms-frontend/src/api/system/notice/index.ts）。
+     * 「notice-push」消息类型的消费者仅 infra 的 SSE/WebSocket 演示页（只监听事件，不调用本端点），不构成调用方依赖。
+     * 故原地改造为站内信广播，无需保留原 WebSocket/SSE 推送路径。
+     */
     @Resource
     private NoticeService noticeService;
 
     @Resource
-    private WebSocketSenderApi webSocketSenderApi;
+    private AdminUserApi adminUserApi;
+
     @Resource
-    private SseSenderApi sseSenderApi;
+    private NotifySendService notifySendService;
+
+    @Resource
+    private NotifyMessageService notifyMessageService;
+
+    @Resource
+    private NotifyTemplateService notifyTemplateService;
 
     @PostMapping("/create")
     @Operation(summary = "创建通知公告")
@@ -97,23 +118,37 @@ public class NoticeController {
     }
 
     @PostMapping("/push")
-    @Operation(summary = "推送通知公告", description = "按指定的 WebSocket 或 SSE 连接方式，发送给在线的用户")
-    @Parameters({
-            @Parameter(name = "id", description = "编号", required = true, example = "1024"),
-            @Parameter(name = "transport", description = "推送方式，可选 WEBSOCKET、SSE；为空时使用 WEBSOCKET（兼容旧版本）", example = "SSE")
-    })
+    @Operation(summary = "推送通知公告", description = "把公告标题/内容生成站内信，广播给全体启用状态的管理端用户（S5 口径：推送 = 发站内信，二次确认）")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:notice:update')")
-    public CommonResult<Boolean> push(@RequestParam("id") Long id,
-                                      @RequestParam(value = "transport", defaultValue = TRANSPORT_WEBSOCKET) String transport) {
+    public CommonResult<Boolean> push(@RequestParam("id") Long id) {
         NoticeDO notice = noticeService.getNotice(id);
         Assert.notNull(notice, "公告不能为空");
-        // 通过 SSE 或 WebSocket 推送给在线的用户
-        if (TRANSPORT_SSE.equals(transport)) {
-            sseSenderApi.sendObject(UserTypeEnum.ADMIN.getValue(), "notice-push", notice);
-        } else if (TRANSPORT_WEBSOCKET.equals(transport)) {
-            webSocketSenderApi.sendObject(UserTypeEnum.ADMIN.getValue(), "notice-push", notice);
-        } else {
-            throw exception0(BAD_REQUEST.getCode(), "推送方式必须是 WEBSOCKET 或 SSE");
+        // 广播对象：全体启用状态的管理端用户（DEC-MSG-006 全量广播口径）
+        List<AdminUserRespDTO> users = adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        // 优先经 NotifySendService 走约定模板（编码 notice，占位符须全部落在 {title}/{content} 内）
+        NotifyTemplateDO template = notifyTemplateService.getNotifyTemplateByCodeFromCache(NOTICE_PUSH_TEMPLATE_CODE);
+        boolean useTemplate = template != null
+                && CommonStatusEnum.ENABLE.getStatus().equals(template.getStatus())
+                && (template.getParams() == null || template.getParams().stream()
+                        .allMatch(param -> "title".equals(param) || "content".equals(param)));
+        if (useTemplate) {
+            Map<String, Object> templateParams = new HashMap<>();
+            templateParams.put("title", notice.getTitle());
+            templateParams.put("content", notice.getContent());
+            for (AdminUserRespDTO user : users) {
+                notifySendService.sendSingleNotifyToAdmin(user.getId(), template.getCode(), templateParams);
+            }
+            return success(true);
+        }
+        // 无合适模板：按内置「通知公告」语义直发内容——模板快照字段取公告值，templateId 置 0 表示无对应模板记录，参数为空
+        NotifyTemplateDO builtin = NotifyTemplateDO.builder()
+                .id(0L).code(NOTICE_PUSH_TEMPLATE_CODE).name(notice.getTitle()).nickname("通知公告")
+                .type(notice.getType()).content(notice.getContent())
+                .params(Collections.emptyList()).status(CommonStatusEnum.ENABLE.getStatus()).build();
+        for (AdminUserRespDTO user : users) {
+            notifyMessageService.createNotifyMessage(user.getId(), UserTypeEnum.ADMIN.getValue(),
+                    builtin, notice.getContent(), Collections.emptyMap());
         }
         return success(true);
     }

@@ -94,4 +94,20 @@ public interface NotifyMessageService {
      */
     int updateAllNotifyMessageRead(Long userId, Integer userType);
 
+    /**
+     * 删除【我的】已读站内信（服务端硬校验本人归属 + 已读状态，未读禁删）
+     *
+     * @param id       站内信编号
+     * @param userId   登录用户编号
+     * @param userType 用户类型
+     */
+    void deleteMyNotifyMessage(Long id, Long userId, Integer userType);
+
+    /**
+     * 删除站内信（管理侧，可删任意记录，仅校验存在）
+     *
+     * @param id 站内信编号
+     */
+    void deleteNotifyMessage(Long id);
+
 }
