@@ -375,6 +375,7 @@ yudao:
       - /admin-api/system/user/profile/**
       - /admin-api/system/auth/**
     ignore-tables:
+      - system_company_info
     ignore-caches:
       - user_role_ids
       - permission_menu_ids
