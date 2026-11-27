@@ -15,7 +15,9 @@ import cn.iocoder.yudao.module.system.dal.dataobject.permission.UserRoleDO;
 import cn.iocoder.yudao.module.system.dal.mysql.permission.RoleMenuMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.permission.UserRoleMapper;
 import cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants;
+import cn.iocoder.yudao.module.system.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.system.enums.permission.DataScopeEnum;
+import cn.iocoder.yudao.module.system.enums.permission.RoleTypeEnum;
 import cn.iocoder.yudao.module.system.service.dept.DeptService;
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import com.baomidou.dynamic.datasource.annotation.DSTransactional;
@@ -33,8 +35,12 @@ import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.function.Supplier;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.json.JsonUtils.toJsonString;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.ROLE_CAN_NOT_UPDATE_SYSTEM_TYPE_ROLE;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.ROLE_NOT_EXISTS;
+import static java.util.Collections.singleton;
 
 /**
  * 权限 Service 实现类
@@ -224,6 +230,56 @@ public class PermissionServiceImpl implements PermissionService {
         }
         if (!CollectionUtil.isEmpty(deleteMenuIds)) {
             userRoleMapper.deleteListByUserIdAndRoleIdIds(userId, deleteMenuIds);
+        }
+    }
+
+    @Override
+    @DSTransactional(rollbackFor = Exception.class)
+    @CacheEvict(value = RedisKeyConstants.USER_ROLE_ID_LIST, allEntries = true) // 批量改绑定，按用户逐个失效代价高，整体失效（低频管理操作）
+    public void assignRoleUsers(Long roleId, Collection<Long> userIds) {
+        // 1. 校验角色：存在且非内置（内置角色只读、不提供批量添加，PRD Q-R04/AT-09 后端兜底）
+        validateRoleForUserBind(roleId);
+        if (CollUtil.isEmpty(userIds)) {
+            return;
+        }
+        // 2. 幂等追加：已绑定的用户跳过（重复勾选不重复插入）；只补插缺失绑定，不覆盖用户原有角色（并集语义）
+        Set<Long> existingUserIds = convertSet(userRoleMapper.selectListByRoleIds(singleton(roleId)),
+                UserRoleDO::getUserId);
+        List<UserRoleDO> inserts = new ArrayList<>();
+        for (Long userId : userIds) {
+            if (existingUserIds.contains(userId)) {
+                continue;
+            }
+            UserRoleDO entity = new UserRoleDO();
+            entity.setUserId(userId);
+            entity.setRoleId(roleId);
+            inserts.add(entity);
+        }
+        if (CollUtil.isNotEmpty(inserts)) {
+            userRoleMapper.insertBatch(inserts);
+        }
+    }
+
+    @Override
+    @DSTransactional(rollbackFor = Exception.class)
+    @CacheEvict(value = RedisKeyConstants.USER_ROLE_ID_LIST, allEntries = true) // 同上，批量解绑整体失效
+    public void removeRoleUsers(Long roleId, Collection<Long> userIds) {
+        // 1. 校验角色：存在且非内置（内置角色成员不提供增删）
+        validateRoleForUserBind(roleId);
+        if (CollUtil.isEmpty(userIds)) {
+            return;
+        }
+        // 2. 只解绑「用户 ↔ 当前角色」，不影响用户的其他角色；绑定不存在时静默跳过（幂等）
+        userRoleMapper.deleteListByRoleIdAndUserIds(roleId, userIds);
+    }
+
+    private void validateRoleForUserBind(Long roleId) {
+        RoleDO role = roleService.getRole(roleId);
+        if (role == null) {
+            throw exception(ROLE_NOT_EXISTS);
+        }
+        if (RoleTypeEnum.SYSTEM.getType().equals(role.getType())) {
+            throw exception(ROLE_CAN_NOT_UPDATE_SYSTEM_TYPE_ROLE);
         }
     }
 

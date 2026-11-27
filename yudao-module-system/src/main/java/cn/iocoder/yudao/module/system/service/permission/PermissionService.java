@@ -94,6 +94,26 @@ public interface PermissionService {
     void assignUserRole(Long userId, Set<Long> roleIds);
 
     /**
+     * 批量为用户追加同一角色（角色成员批量添加，Q-R04）
+     * <p>
+     * 追加式不覆盖：只补插缺失的「用户↔角色」绑定，保留用户原有全部角色；已绑定的用户跳过（幂等）。
+     *
+     * @param roleId  角色编号
+     * @param userIds 用户编号集合
+     */
+    void assignRoleUsers(Long roleId, Collection<Long> userIds);
+
+    /**
+     * 批量移除用户的某一角色（角色成员移除，Q-R04/V0.5）
+     * <p>
+     * 只解绑「用户 ↔ 当前角色」，不影响用户的其他角色；绑定不存在时静默跳过（幂等）。
+     *
+     * @param roleId  角色编号
+     * @param userIds 用户编号集合
+     */
+    void removeRoleUsers(Long roleId, Collection<Long> userIds);
+
+    /**
      * 处理用户删除时，删除关联授权数据
      *
      * @param userId 用户编号

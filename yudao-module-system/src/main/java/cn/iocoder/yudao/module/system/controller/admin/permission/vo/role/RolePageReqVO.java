@@ -7,6 +7,7 @@ import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
@@ -18,7 +19,7 @@ public class RolePageReqVO extends PageParam {
     @Schema(description = "角色名称，模糊匹配", example = "芋道")
     private String name;
 
-    @Schema(description = "角色标识，模糊匹配", example = "yudao")
+    @Schema(description = "角色标识，精确匹配", example = "admin")
     private String code;
 
     @Schema(description = "展示状态，参见 CommonStatusEnum 枚举类", example = "1")
@@ -27,5 +28,11 @@ public class RolePageReqVO extends PageParam {
     @Schema(description = "创建时间", example = "[2022-07-01 00:00:00,2022-07-01 23:59:59]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
+
+    @Schema(description = "多关键字（逗号分隔，跨角色名称做模糊匹配）", example = "管理员,调度")
+    private String keyword;
+
+    @Schema(description = "高级搜索结构化条件，字段白名单：name/code/type/status/createTime")
+    private List<RoleQueryConditionVO> conditions;
 
 }

@@ -78,11 +78,12 @@ public class RoleServiceImpl implements RoleService {
     public void updateRole(RoleSaveReqVO updateReqVO) {
         // 1.1 校验是否可以更新
         RoleDO role = validateRoleForUpdate(updateReqVO.getId());
-        // 1.2 校验角色的唯一字段是否重复
-        validateRoleDuplicate(updateReqVO.getName(), updateReqVO.getCode(), updateReqVO.getId());
+        // 1.2 校验角色的唯一字段是否重复（code 建后锁定：按库中现值校验，Q-R05）
+        validateRoleDuplicate(updateReqVO.getName(), role.getCode(), updateReqVO.getId());
 
-        // 2. 更新到数据库
+        // 2. 更新到数据库（code 建后锁定：忽略请求中的 code 变更，回写库中现值）
         RoleDO updateObj = BeanUtils.toBean(updateReqVO, RoleDO.class);
+        updateObj.setCode(role.getCode());
         roleMapper.updateById(updateObj);
 
         // 3. 记录操作日志上下文

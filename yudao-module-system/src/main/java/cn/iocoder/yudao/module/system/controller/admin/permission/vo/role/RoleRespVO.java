@@ -56,4 +56,18 @@ public class RoleRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "时间戳格式")
     private LocalDateTime createTime;
 
+    @Schema(description = "创建人（creator 原始值，操作人展示名的来源）")
+    private String creator;
+
+    @Schema(description = "更新人（updater 原始值，操作人展示名的来源）")
+    private String updater;
+
+    @Schema(description = "创建人昵称（system/seed 归「系统」，空归「-」）", example = "管理员")
+    @ExcelProperty("创建人")
+    private String creatorName;
+
+    @Schema(description = "操作人昵称（最近一次操作人 updater 昵称；system/seed 归「系统」，空归「-」）", example = "管理员")
+    @ExcelProperty("操作人")
+    private String updaterName;
+
 }
