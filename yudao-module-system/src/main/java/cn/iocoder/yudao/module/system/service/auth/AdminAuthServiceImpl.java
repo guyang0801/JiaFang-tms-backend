@@ -106,6 +106,14 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         // 使用账号密码，进行登录
         AdminUserDO user = authenticate(reqVO.getUsername(), reqVO.getPassword());
 
+        // 单网址双身份（TMS）：所选登录身份必须与账号 account_type 一致；
+        // 内部员工（1）只能进管理端，承运商（2）只能进承运商端，防止跨端登录。
+        Integer accountType = user.getAccountType() != null ? user.getAccountType() : 1;
+        if (!Objects.equals(reqVO.getLoginRole(), accountType)) {
+            createLoginLog(user.getId(), reqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME, LoginResultEnum.BAD_CREDENTIALS);
+            throw exception(AUTH_LOGIN_ROLE_MISMATCH);
+        }
+
         // 如果 socialType 非空，说明需要绑定社交用户
         if (reqVO.getSocialType() != null) {
             socialUserService.bindSocialUser(new SocialUserBindReqDTO(user.getId(), getUserType().getValue(),

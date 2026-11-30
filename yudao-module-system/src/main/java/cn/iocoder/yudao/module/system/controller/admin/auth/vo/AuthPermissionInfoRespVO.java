@@ -53,6 +53,9 @@ public class AuthPermissionInfoRespVO {
         @Schema(description = "用户邮箱", example = "yudao@iocoder.cn")
         private String email;
 
+        @Schema(description = "账号类型：1=分公司内部员工，2=承运商（单网址双身份菜单分流）", example = "1")
+        private Integer accountType;
+
     }
 
     @Schema(description = "管理后台 - 登录用户的菜单信息 Response VO")

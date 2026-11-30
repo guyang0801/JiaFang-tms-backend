@@ -10,12 +10,20 @@ import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuListReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.permission.RoleDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.permission.RoleMenuDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.tenant.TenantPackageDO;
 import cn.iocoder.yudao.module.system.dal.mysql.permission.MenuMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.permission.RoleMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.permission.RoleMenuMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.tenant.TenantPackageMapper;
 import cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants;
 import cn.iocoder.yudao.module.system.enums.permission.MenuTypeEnum;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import cn.iocoder.yudao.module.system.service.tenant.TenantService;
 import com.google.common.annotations.VisibleForTesting;
+import com.mzt.logapi.context.LogRecordContext;
+import com.mzt.logapi.starter.annotation.LogRecord;
 import com.google.common.collect.Lists;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +41,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUser;
 import static cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO.ID_ROOT;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
 
 /**
  * 菜单 Service 实现
@@ -50,8 +59,16 @@ public class MenuServiceImpl implements MenuService {
     @Resource
     @Lazy // 延迟，避免循环依赖报错
     private TenantService tenantService;
+    @Resource
+    private RoleMenuMapper roleMenuMapper;
+    @Resource
+    private RoleMapper roleMapper;
+    @Resource
+    private TenantPackageMapper tenantPackageMapper;
 
     @Override
+    @LogRecord(type = SYSTEM_MENU_TYPE, subType = SYSTEM_MENU_CREATE_SUB_TYPE, bizNo = "{{#menuId}}",
+            success = SYSTEM_MENU_CREATE_SUCCESS)
     @CacheEvict(value = RedisKeyConstants.PERMISSION_MENU_ID_LIST, key = "#createReqVO.permission",
             condition = "#createReqVO.permission != null")
     public Long createMenu(MenuSaveVO createReqVO) {
@@ -65,11 +82,14 @@ public class MenuServiceImpl implements MenuService {
         MenuDO menu = BeanUtils.toBean(createReqVO, MenuDO.class);
         initMenuProperty(menu);
         menuMapper.insert(menu);
+        LogRecordContext.putVariable("menuId", menu.getId());
         // 返回
         return menu.getId();
     }
 
     @Override
+    @LogRecord(type = SYSTEM_MENU_TYPE, subType = SYSTEM_MENU_UPDATE_SUB_TYPE, bizNo = "{{#updateReqVO.id}}",
+            success = SYSTEM_MENU_UPDATE_SUCCESS)
     @CacheEvict(value = RedisKeyConstants.PERMISSION_MENU_ID_LIST,
             allEntries = true) // allEntries 清空所有缓存，因为 permission 如果变更，涉及到新老两个 permission。直接清理，简单有效
     public void updateMenu(MenuSaveVO updateReqVO) {
@@ -90,6 +110,8 @@ public class MenuServiceImpl implements MenuService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_MENU_TYPE, subType = SYSTEM_MENU_DELETE_SUB_TYPE, bizNo = "{{#id}}",
+            success = SYSTEM_MENU_DELETE_SUCCESS)
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = RedisKeyConstants.PERMISSION_MENU_ID_LIST,
             allEntries = true) // allEntries 清空所有缓存，因为此时不知道 id 对应的 permission 是多少。直接清理，简单有效
@@ -102,6 +124,8 @@ public class MenuServiceImpl implements MenuService {
         if (menuMapper.selectById(id) == null) {
             throw exception(MENU_NOT_EXISTS);
         }
+        // 校验菜单是否被角色/租户套餐引用
+        validateMenuNotReferenced(id);
         // 标记删除
         menuMapper.deleteById(id);
         // 删除授予给角色的权限
@@ -109,15 +133,18 @@ public class MenuServiceImpl implements MenuService {
     }
 
     @Override
+    @LogRecord(type = SYSTEM_MENU_TYPE, subType = SYSTEM_MENU_DELETE_LIST_SUB_TYPE, bizNo = "{{#ids.get(0)}}",
+            success = SYSTEM_MENU_DELETE_LIST_SUCCESS)
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = RedisKeyConstants.PERMISSION_MENU_ID_LIST,
             allEntries = true) // allEntries 清空所有缓存，因为 Spring Cache 不支持按照 ids 批量删除
     public void deleteMenuList(List<Long> ids) {
-        // 校验是否还有子菜单
+        // 校验是否还有子菜单 + 是否被角色/租户套餐引用
         ids.forEach(id -> {
             if (menuMapper.selectCountByParentId(id) > 0) {
                 throw exception(MENU_EXISTS_CHILDREN);
             }
+            validateMenuNotReferenced(id);
         });
 
         // 标记删除
@@ -299,6 +326,48 @@ public class MenuServiceImpl implements MenuService {
         if (!menu.getId().equals(id)) {
             throw exception(MENU_COMPONENT_NAME_DUPLICATE);
         }
+    }
+
+    /**
+     * 校验菜单是否被角色或租户套餐引用，命中则抛 {@link ErrorCodeConstants#MENU_REFERENCED_BY_ROLE_OR_PACKAGE}，
+     * msg 带引用清单（角色：xx、xx；套餐：xx、xx）
+     *
+     * @param id 菜单编号
+     */
+    private void validateMenuNotReferenced(Long id) {
+        // 1. 角色引用：system_role_menu 中存在该菜单。菜单是全局共享（@TenantIgnore），
+        //    引用检查需忽略租户隔离，否则其他租户的角色引用会被漏掉
+        List<String> roleNames = TenantUtils.executeIgnore(() -> {
+            List<Long> roleIds = convertList(roleMenuMapper.selectListByMenuId(id), RoleMenuDO::getRoleId);
+            if (CollUtil.isEmpty(roleIds)) {
+                return Collections.<String>emptyList();
+            }
+            List<String> names = new ArrayList<>();
+            roleMapper.selectByIds(roleIds).forEach(role -> names.add(role.getName()));
+            return names;
+        });
+        // 2. 租户套餐引用：套餐表行数小，全量内存判断，禁逐 id 查库
+        List<String> packageNames = new ArrayList<>();
+        for (TenantPackageDO tenantPackage : tenantPackageMapper.selectList()) {
+            if (CollUtil.contains(tenantPackage.getMenuIds(), id)) {
+                packageNames.add(tenantPackage.getName());
+            }
+        }
+        // 3. 命中任一引用，拼接清单后拦截
+        if (CollUtil.isEmpty(roleNames) && CollUtil.isEmpty(packageNames)) {
+            return;
+        }
+        StringBuilder referenceMsg = new StringBuilder();
+        if (CollUtil.isNotEmpty(roleNames)) {
+            referenceMsg.append("角色：").append(String.join("、", roleNames));
+        }
+        if (CollUtil.isNotEmpty(packageNames)) {
+            if (!referenceMsg.isEmpty()) {
+                referenceMsg.append("；");
+            }
+            referenceMsg.append("套餐：").append(String.join("、", packageNames));
+        }
+        throw exception(MENU_REFERENCED_BY_ROLE_OR_PACKAGE, referenceMsg.toString());
     }
 
     /**

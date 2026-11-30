@@ -12,6 +12,7 @@ import org.hibernate.validator.constraints.Length;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 @Schema(description = "管理后台 - 账号密码登录 Request VO，如果登录并绑定社交用户，需要传递 social 开头的参数")
@@ -31,6 +32,11 @@ public class AuthLoginReqVO extends CaptchaVerificationReqVO {
     @NotEmpty(message = "密码不能为空")
     @Length(min = 4, max = 16, message = "密码长度为 4-16 位")
     private String password;
+
+    // ========== 单网址双身份（TMS）：1=分公司/内部员工，2=承运商；必须与账号 account_type 一致 ==========
+    @Schema(description = "登录身份：1=内部人员，2=承运商", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "请选择登录身份")
+    private Integer loginRole;
 
     // ========== 绑定社交登录时，需要传递如下参数 ==========
 

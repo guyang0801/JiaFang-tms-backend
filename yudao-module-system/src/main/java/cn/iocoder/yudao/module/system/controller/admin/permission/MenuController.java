@@ -3,11 +3,13 @@ package cn.iocoder.yudao.module.system.controller.admin.permission;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuListReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuRespVO;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveVO;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSimpleRespVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
+import cn.iocoder.yudao.module.system.service.common.UserDisplayUtils;
 import cn.iocoder.yudao.module.system.service.permission.MenuService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,8 +20,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -31,6 +36,22 @@ public class MenuController {
 
     @Resource
     private MenuService menuService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+
+    /** 操作人：creator 数字按用户 ID 取昵称，system/seed 归「系统」，其余原样（公共能力 UserDisplayUtils） */
+    private void fillCreatorNames(List<MenuRespVO> list) {
+        Set<Long> userIds = new HashSet<>();
+        for (MenuRespVO vo : list) {
+            Long userId = UserDisplayUtils.parseUserId(vo.getCreator());
+            if (userId != null) {
+                userIds.add(userId);
+            }
+        }
+        UserDisplayUtils.fillCreatorNames(list, MenuRespVO::getCreator, MenuRespVO::setCreatorName,
+                adminUserApi.getUserMap(userIds));
+    }
 
     @PostMapping("/create")
     @Operation(summary = "创建菜单")
@@ -72,7 +93,9 @@ public class MenuController {
     public CommonResult<List<MenuRespVO>> getMenuList(MenuListReqVO reqVO) {
         List<MenuDO> list = menuService.getMenuListByTenant(reqVO);
         list.sort(Comparator.comparing(MenuDO::getSort));
-        return success(BeanUtils.toBean(list, MenuRespVO.class));
+        List<MenuRespVO> result = BeanUtils.toBean(list, MenuRespVO.class);
+        fillCreatorNames(result);
+        return success(result);
     }
 
     @GetMapping({"/list-all-simple", "simple-list"})
@@ -91,7 +114,9 @@ public class MenuController {
     @PreAuthorize("@ss.hasPermission('system:menu:query')")
     public CommonResult<MenuRespVO> getMenu(@RequestParam("id") Long id) {
         MenuDO menu = menuService.getMenu(id);
-        return success(BeanUtils.toBean(menu, MenuRespVO.class));
+        MenuRespVO respVO = BeanUtils.toBean(menu, MenuRespVO.class);
+        fillCreatorNames(Collections.singletonList(respVO));
+        return success(respVO);
     }
 
 }

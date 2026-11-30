@@ -115,8 +115,50 @@ public class AuthController {
         List<MenuDO> menuList = menuService.getMenuList(menuIds);
         menuList = menuService.filterDisableMenus(menuList);
 
+        // 1.4 单网址双身份：按账号类型硬切整棵菜单树（超管不例外）
+        // 关键：按「顶级菜单归属」判断，而非菜单自身 ID 段——系统管理(1)的原生子菜单
+        // （租户/用户/角色 4/5/181/29001 等）必须随根保留，否则页面全部消失。
+        // 全量菜单用于向上追溯 parentId：即使角色只授权了子菜单、未授权父菜单也能判对归属。
+        Integer accountType = user.getAccountType() != null ? user.getAccountType() : 1;
+        final boolean carrier = accountType == 2;
+        java.util.Map<Long, Long> parentMap = menuService.getMenuList().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        MenuDO::getId, m -> m.getParentId() == null ? 0L : m.getParentId(), (a, b) -> a));
+        menuList.removeIf(menu -> {
+            Long rootId = findRootMenuId(menu.getId(), parentMap);
+            return carrier ? !isCarrierRoot(rootId) : !isAdminRoot(rootId);
+        });
+
         // 2. 拼接结果返回
         return success(AuthConvert.INSTANCE.convert(user, roles, menuList));
+    }
+
+    /**
+     * 向上追溯菜单的顶级祖先 ID（parentId=0 或父不在映射里即为根）。
+     */
+    private static Long findRootMenuId(Long id, java.util.Map<Long, Long> parentMap) {
+        Long current = id;
+        java.util.Set<Long> visited = new java.util.HashSet<>();
+        while (current != null && visited.add(current)) {
+            Long parent = parentMap.get(current);
+            if (parent == null || parent == 0L) return current;
+            current = parent;
+        }
+        return current;
+    }
+
+    /**
+     * 承运商端顶级菜单：31001~31005（我的资料/运输管理/异常管理/应收管理/应付管理）。
+     */
+    private static boolean isCarrierRoot(Long rootId) {
+        return rootId != null && rootId >= 31001L && rootId <= 31005L;
+    }
+
+    /**
+     * 管理端顶级菜单：工作台 22429、系统管理 1、TMS 新增一级 30010/30020/.../30070。
+     */
+    private static boolean isAdminRoot(Long rootId) {
+        return rootId != null && (rootId == 1L || rootId == 22429L || (rootId >= 30010L && rootId <= 30070L));
     }
 
     @PostMapping("/register")

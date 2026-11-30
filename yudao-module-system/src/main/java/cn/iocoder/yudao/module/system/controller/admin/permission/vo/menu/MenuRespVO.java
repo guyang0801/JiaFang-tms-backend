@@ -66,4 +66,10 @@ public class MenuRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "时间戳格式")
     private LocalDateTime createTime;
 
+    @Schema(description = "创建人账号", example = "admin")
+    private String creator;
+
+    @Schema(description = "创建人名称（操作人昵称）", example = "芋道")
+    private String creatorName;
+
 }
