@@ -58,6 +58,11 @@ public interface ErrorCodeConstants {
     ErrorCode USER_EXPIRE_TIME_ALREADY_PAST = new ErrorCode(1_002_003_015, "到期时间已过期，请先修改到期日");
     ErrorCode USER_INIT_PASSWORD_NOT_SET = new ErrorCode(1_002_003_016, "全局初始密码未配置，无法重置密码");
 
+    // ========== 承运商账号管理（MOD-009，专用菜单）1-002-003-017 起 ==========
+    ErrorCode CARRIER_ACCOUNT_TYPE_MISMATCH = new ErrorCode(1_002_003_017, "该账号不是承运商账号，禁止操作");
+    ErrorCode CARRIER_ACCOUNT_UPDATE_MISS = new ErrorCode(1_002_003_018, "承运商账号信息更新失败，请重试");
+    ErrorCode CARRIER_ACCOUNT_ROLE_LIMIT = new ErrorCode(1_002_003_019, "角色不合法或数量超过 20 个");
+
     // ========== 部门模块 1-002-004-000 ==========
     ErrorCode DEPT_NAME_DUPLICATE = new ErrorCode(1_002_004_000, "已经存在该名字的部门");
     ErrorCode DEPT_PARENT_NOT_EXITS = new ErrorCode(1_002_004_001,"父级部门不存在");

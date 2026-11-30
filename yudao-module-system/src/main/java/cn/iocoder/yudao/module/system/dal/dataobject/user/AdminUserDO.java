@@ -101,6 +101,10 @@ public class AdminUserDO extends TenantBaseDO {
      */
     private Integer lockStatus;
     /**
+     * 承运商名称（FEAT-M-SYS-010，DEC-CA-001）：仅 accountType=2 的承运商账号使用
+     */
+    private String carrierName;
+    /**
      * 最后登录IP
      */
     private String loginIp;
